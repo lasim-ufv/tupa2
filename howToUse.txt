@@ -1,0 +1,21 @@
+
+#Not mandatory:
+#Creating a virtual environment
+python -m venv venv_tupa
+
+# Activating it on  Windows:
+venv_tupa\Scripts\activate
+
+# on Linux/Git Bash:
+source venv_tupa/bin/activate
+
+
+#Mandatory for users:
+pip install MDAnalysis numpy
+
+#Mandatoy for DEVs:
+pip install pybind11 setuptools psutil matplotlib
+
+#compiling c++ core (DEV only):
+# Note: Requires a C++ compiler installed on the system
+python setup.py build_ext --inplace
