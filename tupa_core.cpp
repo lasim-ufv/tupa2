@@ -24,6 +24,8 @@ py::array_t<double> calculate_efield_cpp(py::array_t<double> posicoes,
 
     const double k = 8987551792.261173;
 
+    py::gil_scoped_release release;
+
     #pragma omp parallel for schedule(static)
     for (int i = 0; i < n_atoms; i++) {
         double dx = ref_ptr(0) - pos_ptr(i, 0);
@@ -49,8 +51,38 @@ py::array_t<double> calculate_efield_cpp(py::array_t<double> posicoes,
     return result;
 }
 
+py::array_t<double> aggregate_residues_cpp(py::array_t<int> res_ids,
+                                           py::array_t<double> efs,
+                                           int num_unique_res) {
+    auto ids_ptr = res_ids.unchecked<1>();
+    auto efs_ptr = efs.unchecked<2>();
+    int n_atoms = res_ids.shape(0);
+
+    auto result = py::array_t<double>({num_unique_res, 3});
+    auto res_ptr = result.mutable_unchecked<2>();
+
+    // Inicializa a matriz com zeros
+    for (int i = 0; i < num_unique_res; i++) {
+        res_ptr(i, 0) = 0.0;
+        res_ptr(i, 1) = 0.0;
+        res_ptr(i, 2) = 0.0;
+    }
+
+    // Agregação ultrarrápida O(N)
+    for (int i = 0; i < n_atoms; i++) {
+        int id = ids_ptr(i);
+        if (id != -1) {
+            res_ptr(id, 0) += efs_ptr(i, 0);
+            res_ptr(id, 1) += efs_ptr(i, 1);
+            res_ptr(id, 2) += efs_ptr(i, 2);
+        }
+    }
+    return result;
+}
+
 // Módulo de exportação. O nome aqui ("tupa_core") deve ser o mesmo do arquivo compilado.
 PYBIND11_MODULE(tupa_core, m) {
-    m.doc() = "Núcleo C++ para cálculo de dinâmica molecular do TUPÃ";
-    m.def("calculate_efield", &calculate_efield_cpp, "Calcula o campo elétrico vetorizado");
+    m.doc() = "C++ core for heavy operations";
+    m.def("calculate_efield", &calculate_efield_cpp, "ef calcs");
+    m.def("aggregate_residues", &aggregate_residues_cpp, "residue aggregation");
 }

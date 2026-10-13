@@ -201,6 +201,19 @@ if __name__ == '__main__':
 
     residue_cache = {atom: f"{atom.segid}_{atom.resid}" for atom in env_raw_selection.atoms}
 
+
+    unique_residues = list(set(residue_cache.values()))
+    res_to_id = {res: i for i, res in enumerate(unique_residues)}
+    id_to_res = {i: res for i, res in enumerate(unique_residues)}
+    
+    global_atom_idx_to_res_id = np.full(u.atoms.n_atoms, -1, dtype=np.int32)
+    for atom in env_raw_selection.atoms:
+        global_atom_idx_to_res_id[atom.index] = res_to_id[residue_cache[atom]]
+
+
+
+    raw_indices = env_raw_selection.indices
+
     for ts in u.trajectory:
         t0_mda = timeit.default_timer()
 
@@ -275,51 +288,25 @@ if __name__ == '__main__':
 
 
         #####################################
-        # opening a temporary dictionary to hold the contribution of each residue
-        # for each frame
         t0_agg = timeit.default_timer()
+        
+        # 1. atoms mapped by id
+        global_indices = enviroment_selection.indices
+        res_ids = global_atom_idx_to_res_id[global_indices]
+
+        if cmd.engine == 'cpp' or (cmd.engine == 'auto' and calcular_campo.__module__ != 'engines.math_numpy'):
+            import engines.tupa_core as tc
+            agg_efs = tc.aggregate_residues(res_ids, per_atom_Ef, len(unique_residues))
+        else:
+            # NumPy Fallback
+            agg_efs = np.zeros((len(unique_residues), 3))
+            valid_mask = res_ids != -1
+            np.add.at(agg_efs, res_ids[valid_mask], per_atom_Ef[valid_mask])
+
         tmp_dict_res = {}
-
-
-        for idx, atom in enumerate(enviroment_selection.atoms):
-            if atom in env_raw_selection.atoms:
-                residue = residue_cache[atom]
-                contribution = per_atom_Ef[idx]
-                if residue in tmp_dict_res:
-                    tmp_dict_res[residue] += contribution
-                else:
-                    tmp_dict_res[residue] = np.copy(contribution)
-
-        for r, resEf in tmp_dict_res.items():
-            resEfmag = mag(resEf)
-            resEf_array = np.append(resEfmag, resEf)
-            resEfproj = projection(resEf, totalEf) 
-            resEfprojmag = mag(resEfproj)
-            resEfalignment = alignment(resEfprojmag, totalEfmag)
-            resEf_array = np.append(resEf_array, [resEfprojmag, resEfalignment])
-            
-            if r not in results.res_contribution_per_frame:
-                results.res_contribution_per_frame[r] = []
-            results.res_contribution_per_frame[r].append(resEf_array)
-
-            # Calculate residue contribution to the projected efield
-            if config.mode == "bond":
-                resEfproj_bond = projection(resEf,rbond_vec)
-
-                # Calculate projection direction (either 1 or -1)
-                angle_deg = angle_between(resEfproj_bond,rbond_vec)
-                proj_direction = np.cos(angle_deg)/abs(np.cos(angle_deg))
-                resEfprojmag_bond = mag(resEfproj_bond)*proj_direction
-                resEfalignment_bond = alignment(resEfprojmag_bond,totalEfmag)            
-
-                new_res_array1 = np.append(time, [resEfprojmag_bond,resEfalignment_bond])
-                if r not in results.resEFalignment_bond_per_frame.keys():
-                    results.resEFalignment_bond_per_frame[r]  = [new_res_array1]
-                else:
-                    new_res_array1 = np.append(time, [resEfprojmag_bond,resEfalignment_bond])
-                    old_res_array  = results.resEFalignment_bond_per_frame[r]
-                    new_res_array2 = np.append(old_res_array, [new_res_array1], axis=0)
-                    results.resEFalignment_bond_per_frame[r]  = new_res_array2
+        valid_res_ids = np.unique(res_ids[res_ids != -1])
+        for rid in valid_res_ids:
+            tmp_dict_res[id_to_res[rid]] = agg_efs[rid]
 
         t_agg += (timeit.default_timer() - t0_agg)
 

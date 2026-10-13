@@ -7,12 +7,15 @@ import numpy as np
 import matplotlib.pyplot as plt
 import os
 import sys
+from datetime import datetime
 
 # Test configurations
 ITERATIONS = 1
-ENGINES = ['numpy', 'cpp']
-MAX_RAM_MB = 4000  # Kill switch if process exceeds 4GB RAM
-CPU_CORES = 2      # Thread limit for underlying math libraries
+ENGINES = ['cpp', 'numpy']
+MAX_RAM_MB = 12000  # Kill switch if process exceeds 4GB RAM
+CPU_CORES = 12     # Thread limit for underlying math libraries
+
+RUN_ID = datetime.now().strftime("%Y%m%d_%H%M%S")
 
 # Define the cases you want to test here
 TEST_CASES = [
@@ -24,10 +27,24 @@ TEST_CASES = [
         "outdir": "benchmarkResults/git_nosolvent"
     },
     {
+        "name": "GitHub_Base_WITH_Solvent",
+        "top": "benchmarkFiles/exemplos_git/inputs/227l.drude.full.psf",
+        "traj": "benchmarkFiles/exemplos_git/inputs/227l.drude.full.dcd",
+        "config": "benchmarkFiles/exemplos_git/inputs/config_solvent.conf",
+        "outdir": "benchmarkResults/git_solvent"
+    },
+    {
         "name": "6eqe",
         "top": "benchmarkFiles/6eqe/6eqe_pet3.drude.psf",
         "traj": "benchmarkFiles/6eqe/6eqe_pet3.drude.prod_pbc_center-002.dcd",
         "config": "benchmarkFiles/6eqe/tupa_CO_pet3.dat",
+        "outdir": "benchmarkResults/6eqe"
+    },
+    {
+        "name": "6eqe_noSolvent",
+        "top": "benchmarkFiles/6eqe/6eqe_pet3.drude.psf",
+        "traj": "benchmarkFiles/6eqe/6eqe_pet3.drude.prod_pbc_center-002.dcd",
+        "config": "benchmarkFiles/6eqe/tupa_CO_pet3_noSolvent.dat",
         "outdir": "benchmarkResults/6eqe"
     },
     # Add your lab tests here following the same dictionary structure
@@ -56,14 +73,15 @@ def monitorar_recursos(pid, stop_event, data_cpu, data_mem, data_time):
 def run_test(engine, test_case):
     print(f"\n[{engine.upper()}] Case: {test_case['name']} ({ITERATIONS} iterations)")
 
-    os.makedirs(test_case['outdir'], exist_ok=True)
+    unique_outdir = os.path.join(test_case['outdir'], f"run_{RUN_ID}", engine)
+    os.makedirs(unique_outdir, exist_ok=True)
 
     cmd = [
         sys.executable, "TUPA.py",
         "-top", test_case['top'],
         "-traj", test_case['traj'],
         "-config", test_case['config'],
-        "-outdir", test_case['outdir'],
+        "-outdir", unique_outdir,
         "--engine", engine,
         "--profile"
     ]
@@ -86,7 +104,7 @@ def run_test(engine, test_case):
             monitor_thread = threading.Thread(target=monitorar_recursos, args=(processo.pid, stop_event, cpu_data, mem_data, time_data))
             monitor_thread.start()
 
-        saida, erro = processo.communicate()
+        out, erro = processo.communicate()
         stop_event.set()
 
         if processo.returncode != 0:
@@ -95,34 +113,36 @@ def run_test(engine, test_case):
 
         # Extrai o JSON impresso pelo TUPA.py
         tag_encontrada = False
-        for linha in saida.split('\n'):
+        for linha in out.split('\n'):
             if "__PROFILER_DATA__:" in linha:
                 tag_encontrada = True
                 dados = json.loads(linha.split("__PROFILER_DATA__:")[1])
                 for k in tempos.keys():
                     tempos[k].append(dados[k])
 
-        # O Dedo-Duro: se falhar, imprime o log do TUPÃ na tela
         if not tag_encontrada:
-            print("\n[ALERTA TUPÃ] O Profiler não retornou dados. Últimas linhas da execução:")
-            print("\n".join(saida.split('\n')[-15:]))
+            print("\n[ALERTA TUPÃ] O Profiler didn't return. Flushed lines:")
+            print("\n".join(out.split('\n')[-15:]))
 
+        """
         # Save numpy run as the baseline for math comparison
         target_file = os.path.join(test_case['outdir'], "ElecField.dat")
         if engine == 'numpy' and i == 0 and os.path.exists(target_file):
-            os.rename(target_file, target_file + ".base")
+            os.rename(target_file, target_file + ".base")"""
 
     medias = {k: np.mean(v) for k, v in tempos.items()}
     return medias, (time_data, cpu_data, mem_data)
 
 def validar_resultados(test_case):
     """Compara os resultados e exibe a diferença máxima"""
-    target_file = os.path.join(test_case['outdir'], "ElecField.dat")
+    #target_file = os.path.join(test_case['outdir'], "ElecField.dat")
+    base_file = os.path.join(test_case['outdir'], f"run_{RUN_ID}", "numpy", "ElecField.dat")
+    teste_file = os.path.join(test_case['outdir'], f"run_{RUN_ID}", "cpp", "ElecField.dat")
+
     try:
-        base = np.loadtxt(target_file + ".base", comments=("#", "@", "!"))
-        teste = np.loadtxt(target_file, comments=("#", "@", "!"))
+        base = np.loadtxt(base_file, comments=("#", "@", "!"))
+        teste = np.loadtxt(teste_file, comments=("#", "@", "!"))
         
-        # Calcula a diferença absoluta máxima entre a matriz base e o teste
         diff = np.abs(base - teste)
         max_diff = np.max(diff)
         
@@ -130,13 +150,9 @@ def validar_resultados(test_case):
             print(f"  └─[PASS] A matemática confere! (Diferença máx: {max_diff:.2e})")
         else:
             print(f"  └─[FAIL] Divergência na matriz {test_case['name']}! Diferença máx: {max_diff:.2e}")
-            print(f"           (Nota: Desvios < 1e-4 costumam ser normais devido à otimização agressiva do C++)")
             
     except Exception as e:
         print(f"  └─[SKIP] Falha ao tentar comparar {test_case['name']}: {e}")
-    finally:
-        if os.path.exists(target_file + ".base"):
-            os.remove(target_file + ".base")
 
 if __name__ == '__main__':
     for caso in TEST_CASES:
@@ -149,9 +165,9 @@ if __name__ == '__main__':
             if medias:
                 resultados[eng] = medias
                 graficos[eng] = grafico_dados
-                
-                if eng != 'numpy': 
-                    validar_resultados(caso)
+
+        if 'cpp' in resultados and 'numpy' in resultados:
+            validar_resultados(caso)
 
         print("\n--- PERFORMANCE REPORT ---")
         for eng, m in resultados.items():
@@ -162,7 +178,6 @@ if __name__ == '__main__':
             print(f"  ├─ Aggregation         : {m['t_aggregation']:.4f} s")
             print(f"  └─ Disk Write        : {m['t_io_disk']:.4f} s")
 
-        # Gerar Gráfico Específico para este caso de teste
         plt.figure(figsize=(10, 5))
         for eng in resultados.keys():
             t_data, c_data, _ = graficos[eng]
