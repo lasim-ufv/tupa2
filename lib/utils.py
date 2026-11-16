@@ -4,55 +4,38 @@
 #MAR 2023
 
 import os
+import json
+import timeit
 import numpy as np
+from MDAnalysis.lib.distances import distance_array
 
 
 ##############################################################
 # Defining analytical functions
-#
-# - mag()
-# - unit_vector()
-# - alignment()
-# - projection()
-# - angle_between()
-# - calc_ElectricField()
-# - pack_around()
-#
-##############################################################
 
 def mag(vector):
     """ Returns the magnitude of the vector.  """
     mag = np.linalg.norm(vector)
     return mag
 
-
 def unit_vector(vector):
     """ Returns the unit vector of the vector.  """
     return vector / np.linalg.norm(vector)
 
-
 def alignment(value1,value2):
     """ Returns % alignment between 2 values """
     # V2 is the total reference
-    aligned = abs(value1/value2)*100
-    return aligned
-
+    return abs(value1 / value2) * 100
 
 def projection(v1,v2):
     """ Returns projection of vector v1 onto vector v2 """
-    #projection_u_on_v = (np.dot(u, v)/np.dot(v, v))*v
-    proj = v2*(np.dot(v1, v2)/np.dot(v2,v2))
-    return proj
-
+    return = v2*(np.dot(v1, v2)/np.dot(v2,v2))
 
 def angle_between(v1, v2):
     """ Returns angle (in degrees) between vector v1 and vector v2 """
     v1_u = unit_vector(v1)
     v2_u = unit_vector(v2)
-
-    angle_deg = np.degrees(np.arccos(np.clip(np.dot(v1_u, v2_u), -1.0, 1.0)))
-    return angle_deg
-
+    return = np.degrees(np.arccos(np.clip(np.dot(v1_u, v2_u), -1.0, 1.0)))
 
 def calc_ElectricField(atom,refposition):
     """Calculate electric field exerted by 'atom' at 'refposition'
@@ -68,25 +51,20 @@ def calc_ElectricField(atom,refposition):
         numpy array of shape (N,3) with X Y Z electric field vectors
     """
    
-    #Epsilon = 8.8541878128e-12 C**2/N*(m**2)
     k =  8987551792.261173  # in (N*m**2)/C**2, pre-computed from  1 / (4 * np.pi * Epsilon) 
-
     rvec = (refposition * 1e-10) - (atom.position * 1e-10)  # Converting A to meters
 
     rmag = mag(rvec)
     rhat = unit_vector(rvec)
 
-    # convert charge (elementary charge unit to Coulomb)
-    # 1 elementary charge unit = 1.60217733*(10**(-19))
-    charge = np.round(atom.charge, 6) * 1.60217733e-19 # convert to Coulomb
+    # convert charge (elementary charge unit, 1.60217733*(10**(-19)), to Coulomb)
+    charge = np.round(atom.charge, 6) * 1.60217733e-19
 
-    # Calculate Electric Field in N/C
-    # Ef = k*Q/r2; charge = coulomb ; r = meter
+    # Calculate Electric Field in N/C:  Ef = k*Q/r2; charge = coulomb ; r = meter
     Ef = rhat *( k * charge / rmag ** 2)
-    Ef *= 1e-8 #Convert to MegaVolt per centimeter (usual unit in literature)
+    Ef *= 1e-8 #Convert to MegaVolt per centimeter
     # 1 MV/cm = 10**8 V/m (the SI unit), 1.944*10**(−4) atomic units
     # 10 MV/cm = 1 V/nm = 0.1 V/Angstrom
-
     return Ef
 
 def calculate_Efprojection(universe, totalEf, config):
@@ -102,7 +80,6 @@ def calculate_Efprojection(universe, totalEf, config):
     proj_direction = np.cos(np.radians(angle_deg)) / abs(np.cos(np.radians(angle_deg)))
     # cosine betwenn 0-90 is positive (direction = 1)
     # cosine between 90-180 is negative (directions = -1)
-
     return Efproj, proj_direction, angle_deg, rbond_vec
 
 def pack_around(universe, atom_group, center):
@@ -115,9 +92,9 @@ def pack_around(universe, atom_group, center):
     # Get the box for the current frame
     box = universe.dimensions[:3]
     culprits = np.where(np.sqrt(sub**2) > box / 2)
+
     # Actually translate the coordinates.
-    positions[culprits] -= (universe.dimensions[culprits[1]]
-                            * np.sign(sub[culprits]))
+    positions[culprits] -= (universe.dimensions[culprits[1]] * np.sign(sub[culprits]))
     tmp_group.positions = positions
 
     return tmp_group
@@ -126,30 +103,28 @@ def pack_around(universe, atom_group, center):
 def check_box_vectors(universe, config):
     """ Check whether trajectory file has box dimension information and
         redefine it (if it has been requested in the configuration file) """
+    always_redefine_box_flag = False
 
     if universe.dimensions is not None:
         boxangles = universe.dimensions[3:]
         checkangles = [i for i in boxangles if float(i) != 90.]
         if len(checkangles) == 0:
             if universe.dimensions[0] == 1 and universe.dimensions[1] == 1 and universe.dimensions[2] == 1:
-                if config.redefine_box == True:
+                if config.redefine_box:
                     print("\n>>> Redefining box dimensions to:", config.boxdimensions)
                     always_redefine_box_flag = True
                 else:
                     raise ValueError(""">>> ERROR: Your trajectory does not contain information regarding box size. Provide them in the configuration file!\n""")
             elif universe.dimensions[0] == 0 and universe.dimensions[1] == 0 and universe.dimensions[2] == 0:
-                print("\n>>> Redefining box dimensions to: ", config.boxdimensions)
+                print(f"\n>>> Redefining box dimensions to: {config.boxdimensions}")
                 always_redefine_box_flag = True
             else:
-                if config.redefine_box == True:
-                    print("\n>>> Redefining box dimensions to:", config.boxdimensions)
+                if config.redefine_box:
+                    print(f"\n>>> Redefining box dimensions to: {config.boxdimensions}")
                     always_redefine_box_flag = True
-                else:
-                    always_redefine_box_flag = False
         else:
             raise ValueError(""">>> WARNING: Your box does not seem to be orthorhombic. We are currently working to support non-rectangular boxes.\n""")
-            always_redefine_box_flag = False
-    elif universe.dimensions is None and config.redefine_box is True:
+    elif universe.dimensions is None and config.redefine_box:
         always_redefine_box_flag = True
     else:
         raise ValueError(""">>> ERROR: Your trajectory does not contain information regarding box size. Provide them in the configuration file!\n""")
@@ -158,24 +133,20 @@ def check_box_vectors(universe, config):
 
 
 def dump_coor_time(universe, time, dumptime, enviroment_selection, outdir):
+    """Dump specific frame coordinates if requested."""
     dumptime = np.array(dumptime, dtype='float64')
     if float(time) in dumptime:
         framefile = os.path.join(outdir,"frame_" + str(time) + "ps.pdb")
         envfile   = os.path.join(outdir,"environment_" + str(time) + "ps.pdb")
         print("   >>> Dumping frame (Time = " + str(time) + " ps)! Check " + framefile)
-        dump_sel = universe.select_atoms("all")
-        dump_sel.write(framefile)
-        dump_sel2 = enviroment_selection.select_atoms("all")
-        dump_sel2.write(envfile)
+        universe.select_atoms("all").write(framefile)
+        enviroment_selection.select_atoms("all").write(envfile)
 
 
 def create_probe_selection(universe, config):
-    """Creating the probe selection. Being verbose so users can better
-       understand what is being defined/done. """
-
     #####################################
     # Verbose output for solvent inclusion in calculation. Selection is done within the trajectory loop
-    if config.include_solvent == True:
+    if config.include_solvent:
         print(">>> Including solvent molecules within a radius of " + str(config.solvent_cutoff) + " Angstroms in the calculation...")
     else:
         print(">>> Excluding solvent molecules from the calculation...")
@@ -186,7 +157,7 @@ def create_probe_selection(universe, config):
             probe_selection = universe.select_atoms(config.selatom, updating=True)
             if not probe_selection:
                 raise ValueError(">>> ERROR: PROBE selection (from selatom) is empty. Check your selection!\n")
-        except:
+        except Exception:
             raise ValueError(">>> ERROR: PROBE selection (from selatom) could not be parsed. Check your selection!\n")
 
         if len(probe_selection) > 1:
@@ -195,37 +166,29 @@ def create_probe_selection(universe, config):
         else:
             print("\n>>> Running in ATOM mode!")
             print(">>> Probe atom = "+ str(probe_selection.atoms[0].name) +"-"+ str(probe_selection.resnames[0]) + str(probe_selection.resnums[0]) + "\n")
-
         return probe_selection
 
     elif config.mode == "bond":
         try:
             bond1 = universe.select_atoms(config.selbond1, updating=True)
-            if not bond1:
-                raise ValueError(">>> ERROR: PROBE selection (from selbond1) is empty. Check your selection!\n")
-        except:
-            raise ValueError(">>> ERROR: PROBE selection (from selbond1) could not be parsed. Check your selection!\n")
-        try:
             bond2 = universe.select_atoms(config.selbond2, updating=True)
-            if not bond2:
-                raise ValueError(">>> ERROR: PROBE selection (from selbond2) is empty. Check your selection!\n")
-        except:
-            raise ValueError("\n>>> ERROR: PROBE selection (from selbond2) could not be parsed. Check your selection!\n")
+            if not bond1 or not bond2:
+                raise ValueError(f">>> ERROR: PROBE selection (from selbond) is empty.\n")
+        except Exception:
+            raise ValueError(">>> ERROR: PROBE selection (from selbond) could not be parsed.\n")
 
         probe_selection = bond1 + bond2
         print("\n>>> Running in BOND mode!")
         print(">>> Probe atoms = " + str(probe_selection.atoms))
         print(">>> Bond axis direction = " + str(bond1.atoms[0].name) +"-"+ str(bond1.resnames[0]) + str(bond1.resnums[0]) + " --> " + str(bond2.atoms[0].name) +"-"+ str(bond2.resnames[0]) + str(bond2.resnums[0]) + "\n")
-
         return probe_selection
 
     elif config.mode == "coordinate":
         probe_selection = config.probecoordinate
         print("\n>>> Running in COORDINATE mode!")
         print(">>> Probe XYZ position = " +  str(probe_selection))
-        if config.remove_self == True:
+        if config.remove_self:
             print(">>> Removing self contribution within a radial cutoff of " +  str(config.remove_cutoff) + " Angstroms\n")
-
         return probe_selection
 
     elif config.mode == "list":
@@ -257,9 +220,8 @@ def create_probe_selection(universe, config):
         print(">>> Probe XYZ positions = " + str(len(probe_selection)) + """ XYZ coordinates""")
         if config.remove_self == True:
             print(">>> Removing self contribution within a radial cutoff of " +  str(config.remove_cutoff) + " Angstroms\n")
-
-        return probe_selection
-
+        return 
+        
     else:
         raise ValueError(">>> MODE should be 'bond', 'atom', 'coordinate' or 'list'!")
 
@@ -267,73 +229,118 @@ def create_probe_selection(universe, config):
 def update_probe_position(universe, config, probe_selection):
     """Updating the probe position. No need to be verbose """
     if config.mode == "atom":
-        if len(probe_selection) > 1:
-            refposition = probe_selection.center_of_geometry()
-        else:
-            refposition = probe_selection.atoms[0].position
-
-        return refposition
+        return probe_selection.center_of_geometry() if len(probe_selection) > 1 else probe_selection.atoms[0].position
 
     elif config.mode == "bond":
         bond1 = universe.select_atoms(config.selbond1, updating=True)
         bond2 = universe.select_atoms(config.selbond2, updating=True)
-        refposition = (bond1.atoms[0].position + bond2.atoms[0].position)/2 # midway for both atoms
-
-        return refposition
+        return (bond1.atoms[0].position + bond2.atoms[0].position) / 2 # midway for both atoms
 
     elif config.mode == "coordinate":
-        refposition = probe_selection
-
-        return refposition
+        return probe_selection
 
     elif config.mode == "list":
-        refposition = probe_selection[universe.trajectory.ts.frame] # update refposition from list
-        return refposition
+        return probe_selection[universe.trajectory.ts.frame]
 
 
-def update_environment(universe, config, elecfield_selection, refposition):
-    """ Update environment to include solvent selection around a radius """
-    # We incorporate the solvent selection around the probe here for each mode
-    if config.include_solvent == True:
-        tmp_selection = universe.select_atoms("(byres point " + str(refposition[0]) + " " + str(refposition[1]) + " " + str(refposition[2]) + " " + str(config.solvent_cutoff) + ") and (" + config.solvent_selection + ")", periodic=True)
-
-        # translate molecules within selection that are beyond the PBC and incorporate into the environment
-        tmp_selection = pack_around(universe, tmp_selection, refposition)
-        enviroment_selection = elecfield_selection + tmp_selection
-    else:
-        enviroment_selection = elecfield_selection
-
-
-    # Evaluate self_contribution removal
-    # selects all atoms from environment within a cutoff of a point in space
-    # (point X Y Z cutoff)
-    # Such approach is only available to COORDINATE and LIST modes.
-    # ATOM and BOND modes can achieve the same behavior by adjusting the
-    # environment selection accordingly.
-    self_contribution = enviroment_selection.select_atoms("byres point  " + str(refposition[0]) + " " + str(refposition[1]) + " " + str(refposition[2]) + " " + str(config.remove_cutoff) + " ", periodic=True)
-
-    if len(self_contribution.atoms) > 0:
-        if config.remove_self == True:
-            print(""">>> WARNING! Removing self contribution of: """ + str(self_contribution.atoms))
-            # Remove self_contribution for this frame
-            enviroment_selection = enviroment_selection - self_contribution
+def update_environment(universe, config, elecfield_selection, refposition, fast_solvent=False, all_solvent=None):
+    """
+    Update environment selection. 
+    Uses original string-based dynamic selection by default. 
+    Uses fast vectorized arrays if fast_solvent=True.
+    """
+    if fast_solvent and all_solvent is not None:
+        # Fast Vectorized Execution
+        env_indices = elecfield_selection.indices
+        
+        if config.include_solvent:
+            dists = distance_array(refposition, all_solvent.positions, box=universe.dimensions)
+            close_mask = dists[0] <= config.solvent_cutoff
+            
+            if np.any(close_mask):
+                close_atoms = all_solvent[close_mask]
+                close_resindices = np.unique(close_atoms.resindices)
+                solvent_mask = np.isin(all_solvent.resindices, close_resindices)
+                
+                tmp_selection = all_solvent[solvent_mask]
+                tmp_selection = pack_around(universe, tmp_selection, refposition)
+                
+                env_indices = np.union1d(env_indices, tmp_selection.indices)
+                enviroment_selection = universe.atoms[env_indices]
+            else:
+                enviroment_selection = elecfield_selection
         else:
-            print(""">>> WARNING! Some atoms are closer than """ + str(config.remove_cutoff) + """ A : """ + str(self_contribution.atoms) + """ atoms""")
+            enviroment_selection = elecfield_selection
 
-    return enviroment_selection
+        if config.remove_cutoff > 0:
+            dists_env = distance_array(refposition, enviroment_selection.positions, box=universe.dimensions)
+            self_mask = dists_env[0] <= config.remove_cutoff
+            
+            if np.any(self_mask):
+                self_atoms = enviroment_selection[self_mask]
+                self_resindices = np.unique(self_atoms.resindices)
+                remove_mask = np.isin(enviroment_selection.resindices, self_resindices)
+                
+                if config.remove_self:
+                    enviroment_selection = enviroment_selection[~remove_mask]
+                else:
+                    print(f">>> WARNING! Some atoms are closer than {config.remove_cutoff} A")
+                    
+        return enviroment_selection
 
-
-
-def add_to_dict(dict, key, array):
-    """ Insert an array into a dictionary accounting for existing keys """
-    if key in dict.keys():
-        prev_array = dict[key]
-        new_array = np.vstack((prev_array, array))
-        dict[key] = new_array
     else:
-        dict[key] = array
+        # Original Dynamic String Parsing Execution (Slower but evaluates topology every frame)
+        if config.include_solvent:
+            sel_str = f"(byres point {refposition[0]} {refposition[1]} {refposition[2]} {config.solvent_cutoff}) and ({config.solvent_selection})"
+            tmp_selection = universe.select_atoms(sel_str, periodic=True)
+            tmp_selection = pack_around(universe, tmp_selection, refposition)
+            enviroment_selection = elecfield_selection + tmp_selection
+        else:
+            enviroment_selection = elecfield_selection
 
-    return dict
+        if config.remove_cutoff > 0:
+            sel_str_remove = f"byres point {refposition[0]} {refposition[1]} {refposition[2]} {config.remove_cutoff}"
+            self_contribution = enviroment_selection.select_atoms(sel_str_remove, periodic=True)
+
+            if len(self_contribution.atoms) > 0:
+                if config.remove_self:
+                    print(f">>> WARNING! Removing self contribution of: {self_contribution.atoms}")
+                    enviroment_selection = enviroment_selection - self_contribution
+                else:
+                    print(f">>> WARNING! Some atoms are closer than {config.remove_cutoff} A : {self_contribution.atoms} atoms")
+
+        return enviroment_selection
+
+def build_residue_maps(env_raw_selection, total_universe_atoms):
+    """Builds integer mappings to replace slow dictionary string hashes."""
+    residue_cache = {atom: f"{atom.segid}_{atom.resid}" for atom in env_raw_selection.atoms}
+    unique_residues = list(set(residue_cache.values()))
+    res_to_id = {res: i for i, res in enumerate(unique_residues)}
+    id_to_res = {i: res for i, res in enumerate(unique_residues)}
+    
+    global_atom_idx_to_res_id = np.full(total_universe_atoms, -1, dtype=np.int32)
+    for atom in env_raw_selection.atoms:
+        global_atom_idx_to_res_id[atom.index] = res_to_id[residue_cache[atom]]
+        
+    return unique_residues, res_to_id, id_to_res, global_atom_idx_to_res_id
+
+class Profiler:
+    """Hidden Developer Profiler to track performance without polluting output."""
+    def __init__(self, active=False):
+        self.active = active
+        self.timers = {}
+        self.starts = {}
+
+    def start(self, name):
+        if self.active:
+            self.starts[name] = timeit.default_timer()
+
+    def stop(self, name):
+        if self.active and name in self.starts:
+            self.timers[name] = self.timers.get(name, 0.0) + (timeit.default_timer() - self.starts[name])
+
+    def dump(self):
+        return json.dumps(self.timers) if self.active else ""
 
 
 class Results:

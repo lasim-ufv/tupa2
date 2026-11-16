@@ -4,7 +4,7 @@ import sys
 
 if sys.platform == "win32":
     c_args = ['/O2', '/openmp']
-    l_args = [] # O linker do MSVC não precisa da flag do OpenMP
+    l_args = [] # MSVC linker does not require the OpenMP flag
 else:
     c_args = ['-O3', '-fopenmp']
     l_args = ['-fopenmp']

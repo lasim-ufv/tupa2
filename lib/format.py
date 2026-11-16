@@ -4,138 +4,70 @@
 #Apr 2023
 
 import os
-from lib.utils import *
 
 
 ##############################################################
 # Opening output files
-#
-# - run_info.log
-# - ElecField.dat
-# - ElecField_per_residue.dat
-# - Spatial_Deviation.dat
-# - probe_info.dat
-#
-# if bond mode:
-# - ElecField_proj_onto_bond.dat
-# - ElecField_alignment.dat
-# - bond_axis_info.dat
-#
 ##############################################################
 
 def print_run_info(parsed_configuration, top_file, traj_file, outdir):
+    mode = parsed_configuration.mode
+    remove_cutoff = 0
+    probestr = ""
 
-	##############################
-	# Defining variables
-	sele_elecfield    = parsed_configuration.sele_elecfield
+    if mode == "atom":
+        probestr += f"selatom             = {parsed_configuration.selatom}"
+    elif mode == "bond":
+        probestr += f"selbond1            = {parsed_configuration.selbond1}\nselbond2            = {parsed_configuration.selbond2}"
+    elif mode == "coordinate":
+        probestr += f"probecoordinate     = {parsed_configuration.probecoordinate}"
+        remove_cutoff = parsed_configuration.remove_cutoff
+    elif mode == "list":
+        probestr += f"file_of_coordinates = {parsed_configuration.file_of_coordinates}\n"
+        if parsed_configuration.remove_self:
+            remove_cutoff = parsed_configuration.remove_cutoff
+            probestr += f"remove_self         = {parsed_configuration.remove_self}\nremove_cutoff       = {remove_cutoff}"
 
-	mode              = parsed_configuration.mode
-	if mode == "atom":
-		selatom = parsed_configuration.selatom
-		remove_cutoff = 0
-	elif mode == "bond":
-	    selbond1 = parsed_configuration.selbond1
-	    selbond2 = parsed_configuration.selbond2
-	    remove_cutoff = 0
-	elif mode == "coordinate":
-	    probecoordinate = parsed_configuration.probecoordinate
-	    remove_self = parsed_configuration.remove_self
-	    remove_cutoff = parsed_configuration.remove_cutoff
-	elif mode == "list":
-	    file_of_coordinates = parsed_configuration.file_of_coordinates
-	    remove_self = parsed_configuration.remove_self
-	    remove_cutoff = parsed_configuration.remove_cutoff
+    solvstr = ""
+    if parsed_configuration.include_solvent:
+        solvstr = f"solvent_selection   = {parsed_configuration.solvent_selection}\nsolvent_cutoff      = {parsed_configuration.solvent_cutoff}"
 
-	include_solvent   = parsed_configuration.include_solvent
-	if include_solvent:
-	    solvent_selection = parsed_configuration.solvent_selection
-	    solvent_cutoff = parsed_configuration.solvent_cutoff
+    boxstr = ""
+    if parsed_configuration.redefine_box:
+        boxstr = f"boxdimensions       = {parsed_configuration.boxdimensions}"
 
-	dt = parsed_configuration.dt
+    if not os.path.exists(outdir):
+        os.makedirs(outdir)
 
-	redefine_box = parsed_configuration.redefine_box
-	if redefine_box:
-	    boxdimensions = parsed_configuration.boxdimensions
-
-
-	##############################
-	# Defining probe string for each calculation mode
-	probestr = ""
-	if mode == "atom":
-		str1 = 'selatom             = {}'.format(selatom)
-		probestr += str1
-	elif mode == "bond":
-		str1 = 'selbond1            = {}'.format(selbond1)
-		str2 = 'selbond2            = {}'.format(selbond2)
-		probestr += str1 +'\n'+str2
-	elif mode == "coordinate":
-		str1 = 'probecoordinate     = {}'.format(probecoordinate)
-		probestr += str1
-	elif mode == "list":
-		str1 = 'file_of_coordinates = {}'.format(file_of_coordinates)
-		probestr += str1+'\n'
-		if remove_self == True:
-			str2 = 'remove_self         = {}'.format(remove_self)
-			str3 = 'remove_cutoff       = {}'.format(remove_cutoff)
-			probestr += str2 +'\n' + str3
-	solvstr = ""
-	if include_solvent == True:
-		str1 = 'solvent_selection   = {}'.format(solvent_selection)
-		str2 = 'solvent_cutoff      = {}'.format(solvent_cutoff)
-		solvstr += str1 +"\n"+str2
-	boxstr = ""
-	if redefine_box == True:
-		str1 = 'boxdimensions       = {}'.format(boxdimensions)
-		boxstr += str1
-
-
-	##############################################################
-	# Write the parameters to a file
-
-	if not os.path.exists(outdir):
-		os.system("mkdir " + outdir)
-
-	# Writing run info into a file
-	out = open(os.path.join(outdir,"run_info.log"),'w')
-
-	runinfo = """########################################################
+    runinfo = f"""########################################################
 >>> Parameters used to run TUPÃ:
 
-Topology file       = {top}
-Trajectory file     = {traj}
+Topology file       = {top_file}
+Trajectory file     = {traj_file}
 
 [Environment Selection]
-sele_environment    = {environment}
+sele_environment    = {parsed_configuration.sele_elecfield}
 
 [Probe Selection]
 mode                = {mode}
 {probestr}
 
 [Solvent]
-include_solvent     = {include_solv}
+include_solvent     = {parsed_configuration.include_solvent}
 {solvstr}
 
 [Time]
-dt                  = {dt}
+dt                  = {parsed_configuration.dt}
 
 [Box Info]
-redefine_box        = {box}
+redefine_box        = {parsed_configuration.redefine_box}
 {boxstr}
 ########################################################
-	""".format(top = top_file, traj = traj_file,
-	           environment = sele_elecfield,
-	           mode=mode,
-	           probestr=probestr,
-	           include_solv=include_solvent,
-	           solvstr=solvstr,
-	           dt=dt,
-	           box=redefine_box,
-	           boxstr=boxstr)
+"""
+    with open(os.path.join(outdir, "run_info.log"), 'w') as out:
+        out.write(runinfo)
 
-	out.write(runinfo)
-	out.close()
-
-	print(runinfo)
+    print(runinfo)
 
 
 def open_outputs(outdir):
@@ -182,23 +114,12 @@ def open_outputs_bond(outdir):
 
 ##############################################################
 # Formatting output lines
-#
-# - ElecField.dat
-# - ElecField_per_residue.dat
-# - Spatial_Deviation.dat
-#
-# if bond mode:
-# - ElecField_proj_onto_bond.dat
-# - ElecField_alignment.dat
-# - bond_axis_info.dat
-#
 ##############################################################
-def fmt_efield_out_line(field_array, t=None, lastline = False):
-	if not lastline:
-		string = "{a:<12}{b: 15.6f}{c: 15.6f}{d: 15.6f}{e: 15.6f}\n".format(a=t, b=field_array[0], c=field_array[1], d=field_array[2],e=field_array[3])
-	else:
-		string = "{a: 15.6f}{b: 15.6f}{c: 15.6f}{d: 15.6f}\n".format(a=field_array[0], b=field_array[1], c=field_array[2], d=field_array[3])
-	return string
+
+def fmt_efield_out_line(field_array, t=None, lastline=False):
+    if not lastline:
+        return f"{t:<12}{field_array[0]: 15.6f}{field_array[1]: 15.6f}{field_array[2]: 15.6f}{field_array[3]: 15.6f}\n"
+    return f"{field_array[0]: 15.6f}{field_array[1]: 15.6f}{field_array[2]: 15.6f}{field_array[3]: 15.6f}\n"
 
 
 def fmt_res_out_line(field_array):
@@ -206,39 +127,27 @@ def fmt_res_out_line(field_array):
 	return string
 
 
-def fmt_spatialdev_out_line(field_array,t=None, lastline=False):
-	if lastline == False:
-		string = "{a:<12}{b: 15.6f}{c: 30.6f}{d: 33.6f}\n".format(a=t, b=field_array[0], c=field_array[1], d=field_array[2])
-	else:
-		string = "{a: 15.6f}{b: 30.6f}{c: 33.6f}\n".format(a=field_array[0], b=field_array[1], c=field_array[2])
-	return string
+def fmt_spatialdev_out_line(field_array, t=None, lastline=False):
+    if not lastline:
+        return f"{t:<12}{field_array[0]: 15.6f}{field_array[1]: 30.6f}{field_array[2]: 33.6f}\n"
+    return f"{field_array[0]: 15.6f}{field_array[1]: 30.6f}{field_array[2]: 33.6f}\n"
 
 
-def fmt_proj_out_line(field_array, t=None, lastline = False, optarr=None):
-	if not lastline:
-		string = "{a:<12}{b: 15.6f}{c: 15.6f}{d: 15.6f}{e: 15.6f}{f: 15.6f}\n".format(a=t, b=field_array[0], c=field_array[1], d=field_array[2], e=field_array[3], f=optarr[0])
-	else:
-		string = "{a: 15.6f}{b: 15.6f}{c: 15.6f}{d: 15.6f}\n".format(a=field_array[0], b=field_array[1], c=field_array[2], d=field_array[3])
-	return string
+def fmt_proj_out_line(field_array, t=None, lastline=False, optarr=None):
+    if not lastline:
+        return f"{t:<12}{field_array[0]: 15.6f}{field_array[1]: 15.6f}{field_array[2]: 15.6f}{field_array[3]: 15.6f}{optarr[0]: 15.6f}\n"
+    return f"{field_array[0]: 15.6f}{field_array[1]: 15.6f}{field_array[2]: 15.6f}{field_array[3]: 15.6f}\n"
 
 
-def fmt_align_out_line(field_array, lastline = False):
-	if not lastline:
-		string = "{a:<12}{b: 15.6f}{c: 15.6f}\n".format(a=field_array[0], b=field_array[1], c=field_array[2])
-	else:
-		string = "{a: 15.6f}{b: 15.6f}\n".format(a=field_array[0], b=field_array[1])
-	return string
-
+def fmt_align_out_line(field_array, lastline=False):
+    if not lastline:
+        return f"{field_array[0]:<12}{field_array[1]: 15.6f}{field_array[2]: 15.6f}\n"
+    return f"{field_array[0]: 15.6f}{field_array[1]: 15.6f}\n"
 
 def fmt_rbond_info(field_array):
-	rvx, rvy, rvz = field_array[1]
-	rhx, rhy, rhz = field_array[2]
-	list1 = "[" + str(rvx) + "," + str(rvy) + "," + str(rvz) + "]"
-	list2 = "[" + str(rhx) + "," + str(rhy) + "," + str(rhz) + "]"
-	string = "{a:<12}{b:50s}{c: 11.6f}                    {d:<50s}\n".format(a=field_array[0], b=list1, c=field_array[3], d=list2)
-	return string
+    list1 = f"[{field_array[1][0]},{field_array[1][1]},{field_array[1][2]}]"
+    list2 = f"[{field_array[2][0]},{field_array[2][1]},{field_array[2][2]}]"
+    return f"{field_array[0]:<12}{list1:50s}{field_array[3]: 11.6f}
 
 def fmt_probe_position(time, array):
-	string = str(time).ljust(10,' ') + "[{a: 6.4f}, {b: 6.4f}, {c: 6.4f}]\n".format(a=array[0], b=array[1], c=array[2])
-	#string = str(time).ljust(10,' ') +  string.ljust(60,' ') + "\n"
-	return string
+    return f"{str(time).ljust(10, ' ')}[{array[0]: 6.4f}, {array[1]: 6.4f}, {array[2]: 6.4f}]\n"
