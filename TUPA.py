@@ -39,7 +39,7 @@ ap._optionals.title = 'Options'
 ap.add_argument('-h', '--help', action="store_true", help='Show this message and exit')
 ap.add_argument('-top','--top', type=str, default=None, required=False, metavar='',
                 help='Topology file (.psf, .tpr, .prmtop, etc.)')
-ap.add_argument('-traj', '--traj' type=str, default=None, required=False, metavar='',
+ap.add_argument('-traj', '--traj', type=str, default=None, required=False, metavar='',
                 help='Trajectory file (.dcd, .xtc, etc.)')
 ap.add_argument('-outdir', '--outdir',  type=str, default="Tupã_results/", required=False, metavar='',
                 help='Output folder in which results will be written (default: Tupã_results/)')
@@ -292,11 +292,11 @@ if __name__ == '__main__':
 
         for r, resEf in tmp_dict_res.items():
             resEfmag = mag(resEf)
-            resEf_array = np.append(resEfmag, resEf)
             resEfproj = projection(resEf, totalEf)
             resEfprojmag = mag(resEfproj)
             resEfalignment = alignment(resEfprojmag, totalEfmag)
-            resEf_array = np.append(resEf_array, [resEfprojmag, resEfalignment])
+            
+            resEf_array = np.array([resEfmag, resEf[0], resEf[1], resEf[2], resEfprojmag, resEfalignment])
 
             if r not in results.res_contribution_per_frame:
                 results.res_contribution_per_frame[r] = []
@@ -305,17 +305,16 @@ if __name__ == '__main__':
             if config.mode == "bond":
                 resEfproj_bond = projection(resEf, rbond_vec)
                 angle_deg_bond = angle_between(resEfproj_bond, rbond_vec)
+                
                 proj_direction_bond = np.cos(np.radians(angle_deg_bond)) / abs(np.cos(np.radians(angle_deg_bond)))
                 resEfprojmag_bond = mag(resEfproj_bond) * proj_direction_bond
                 resEfalignment_bond = alignment(resEfprojmag_bond, totalEfmag)
 
-                new_res_array = np.append(time, [resEfprojmag_bond, resEfalignment_bond])
+                new_res_array = [time, resEfprojmag_bond, resEfalignment_bond]
+                
                 if r not in results.resEFalignment_bond_per_frame:
-                    results.resEFalignment_bond_per_frame[r] = [new_res_array]
-                else:
-                    results.resEFalignment_bond_per_frame[r] = np.vstack(
-                        (results.resEFalignment_bond_per_frame[r], new_res_array)
-                    )
+                    results.resEFalignment_bond_per_frame[r] = []
+                results.resEFalignment_bond_per_frame[r].append(new_res_array)
 
         profiler.stop("t_aggregation")
 
@@ -436,7 +435,7 @@ if __name__ == '__main__':
 
     stop = timeit.default_timer()
     print("\n>>> Calculation complete!")
-    print('>>> Runtime: {} sec'.format(round(stop - start,2)))
+    print(f'>>> Runtime: {round(stop - start_time, 2)} sec')
 
     if cmd.dev:
         print(f"__PROFILER_DATA__:{profiler.dump()}", flush=True)
