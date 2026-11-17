@@ -356,8 +356,10 @@ if __name__ == '__main__':
 
     if config.mode == 'bond':
         for r, timeseries in results.resEFalignment_bond_per_frame.items():
-            resEfprojmag_bond   = timeseries[:,1].astype('float32')
-            resEfalignment_bond = timeseries[:,2].astype('float32')
+            ts_array = np.array(timeseries)
+            
+            resEfprojmag_bond   = ts_array[:,1].astype('float32')
+            resEfalignment_bond = ts_array[:,2].astype('float32')
 
             resEfmag_avg_bond  = np.average(resEfprojmag_bond)
             resEfmag_std_bond  = np.std(resEfprojmag_bond)
