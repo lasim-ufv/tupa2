@@ -1,0 +1,22 @@
+# Store text files with LF line endings in the repository and check them
+# out with LF on every platform (Windows included). Python, MDAnalysis
+# and current Windows editors all handle LF; CRLF breaks the
+# "#!/usr/bin/env python3" line on Linux/macOS.
+* text=auto eol=lf
+
+# Simulation inputs used by tests and examples
+*.py   text eol=lf
+*.psf  text eol=lf
+*.pdb  text eol=lf
+*.conf text eol=lf
+*.dat  text eol=lf
+
+# Binary formats: never convert
+*.dcd  binary
+*.xtc  binary
+*.trr  binary
+*.nc   binary
+*.tpr  binary
+*.png  binary
+*.jpg  binary
+*.pdf  binary
