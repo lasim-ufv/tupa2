@@ -35,7 +35,13 @@ def test_banner_shows_version(tmp_path):
 def test_pymol_prints_plugin_path(tmp_path):
     path = run("-pymol", cwd=tmp_path).strip()
     assert os.path.isabs(path) and os.path.basename(path) == "pyTUPAmol.py"
-    assert os.path.dirname(path) == os.path.dirname(tupa2.__file__)
+    # Compare with the package the command runs, i.e. the installed one.
+    # (Inside pytest, `import tupa2` may find the repository's tupa2/
+    # folder instead, when the package was installed without -e.)
+    installed = subprocess.run(
+        [sys.executable, "-c", "import os, tupa2; print(os.path.dirname(tupa2.__file__))"],
+        capture_output=True, text=True, cwd=tmp_path).stdout.strip()
+    assert os.path.dirname(path) == installed
     source = open(path, encoding="utf-8").read()
     for command in ("efield_point", "efield_bond", "draw_bond_axis", "help_tupa"):
         assert f'cmd.extend("{command}"' in source or f"cmd.extend('{command}'" in source
