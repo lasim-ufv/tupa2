@@ -104,8 +104,8 @@ def print_run_info(parsed_configuration, top_file, traj_file, outdir,
 
 Topology file       = {top_file}
 Trajectory file     = {traj_file}
--begin / -end       = {"start" if begin is None else f"{begin} ps"} / {"end" if end is None else f"{end} ps"}
--skip               = {skip}
+Begin / End         = {"start" if begin is None else f"{begin} ps"} / {"end" if end is None else f"{end} ps"}
+Skip                = {skip}
 
 [Environment Selection]
 sele_environment    = {config.sele_elecfield}

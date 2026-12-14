@@ -44,11 +44,7 @@ TUPÃ2 is the new version of [TUPÃ](https://github.com/mdpoleto/tupa) ([Polêto
 - **GRID mode**: the field on a regular 3D grid, frame by frame.
 - **Frame selection**: `-begin`, `-end` and `-skip` restrict the analysis to a time window and stride.
 - **Faster**: vectorized field calculation; per-residue averages use constant memory, however long the trajectory. GRID mode runs several times faster, on several cores (`-ncpus`), when the optional [numba](https://numba.pydata.org) package is installed.
-- **Any time step**: `dt` can be a non-integer number of ps (e.g. `0.5`).
 - **Triclinic boxes**: truncated octahedra, rhombic dodecahedra and other triclinic cells are supported (solvent is placed at its true nearest periodic image); `redefine_box` now applies to every frame.
-- **Bug fixes**: the spatial-deviation angle is now computed between 3D field vectors (TUPÃ 1 also included the magnitude, which underestimated the angle); BOND mode no longer fails when the field is zero; clearer error messages for incomplete inputs.
-- **Constants**: exact SI elementary charge and the CODATA 2022 vacuum permittivity.
-- **Output file names** are now lowercase (`ElecField.dat` → `elecfield.dat`, ...); see [Output files](#output-files).
 
 ## Installation
 
@@ -274,7 +270,7 @@ In Brazilian folklore, [Tupã](https://en.wikipedia.org/wiki/Tup%C3%A3_(mytholog
 ## Contact and license
 
 - Bugs and feature requests: [GitHub issues](https://github.com/lasim-ufv/tupa2/issues)
-- E-mail: mdpoleto@ufv.br / jalemkul@vt.edu
+- E-mail: mdpoleto[at]ufv.br
 
 TUPÃ2 is free software, distributed under the [GNU General Public License v3.0](https://github.com/lasim-ufv/tupa2/blob/main/LICENSE).
 
