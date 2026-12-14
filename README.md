@@ -79,7 +79,7 @@ cd tupa2
 python -m pip install -e ".[fast,test]"
 ```
 
-With `-e` (editable), changes to the code take effect without reinstalling. `python TUPA2.py` also runs the checkout without installing it, if MDAnalysis and NumPy are installed.
+With `-e` (editable), changes to the code take effect without reinstalling. To run a checkout without installing it (MDAnalysis and NumPy must be installed), use `python -m tupa2` from the repository folder.
 
 ## Quick start
 
