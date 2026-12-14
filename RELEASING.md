@@ -97,7 +97,7 @@ The names must match Part 2a/2b exactly (`pypi`, `testpypi`, `release.yml`).
 1. On GitHub, open **Actions** → **release** (left column) → **Run workflow** → branch `main` → **Run workflow**.
 2. Click the run that appears. Its jobs:
    - **Build sdist and wheel**: builds `tupa2-2.0.0.tar.gz` (source) and `tupa2-2.0.0-py3-none-any.whl` (wheel) and checks them.
-   - **Install on ubuntu / macos / windows**: installs the wheel and runs `tupa2 -version` and `tupa2 -pymol`.
+   - **Install on ubuntu / macos / windows**: installs the wheel and runs `tupa2 -version` and `tupa2 -pymol`. If the macOS job fails (for example, "The job was not acquired by Runner", when GitHub has no macOS machine free), publishing goes on anyway: the package is the same on every system, and the **tests** workflow already covers macOS.
    - **Publish to TestPyPI**: uploads.
 3. When all are green, open <https://test.pypi.org/project/tupa2/>. Check the page (README, images, links).
 4. Install it from TestPyPI in a new environment (dependencies come from the real PyPI):
@@ -111,7 +111,23 @@ The names must match Part 2a/2b exactly (`pypi`, `testpypi`, `release.yml`).
 
    Then run one of your own analyses with `tupa2 -top ... -traj ... -config ...`.
 
-TestPyPI accepts each version number only once. To practise again after a fix, temporarily set `__version__ = "2.0.0rc2"` (rc1, rc2, ...) in `tupa2/__init__.py`, and set it back to `"2.0.0"` before Part 4.
+### Test versions before the release
+
+TestPyPI accepts each version number only once. For test rounds, use pre-release numbers: set `__version__ = "2.0.0a1"` in `tupa2/__init__.py`, then `2.0.0a2`, `2.0.0a3`, ... (or `2.0.0rc1`, `rc2`, ... for release candidates), commit, push and run the workflow again.
+
+Pre-releases come *before* the final version (`2.0.0a1 < 2.0.0a2 < 2.0.0rc1 < 2.0.0`), and pip ignores them unless asked. To install one, give the exact number:
+
+```bash
+python -m pip install --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "tupa2[fast]==2.0.0a2"
+```
+
+or ask for the newest pre-release with `--pre --upgrade` (only works if there is no final `2.0.0` on TestPyPI, which would count as newer; a TestPyPI release can be deleted under *Manage → Releases*):
+
+```bash
+python -m pip install --pre --upgrade --index-url https://test.pypi.org/simple/ --extra-index-url https://pypi.org/simple/ "tupa2[fast]"
+```
+
+Set the version back to `"2.0.0"` before Part 4.
 
 ---
 
@@ -255,6 +271,7 @@ Version numbers: `2.0.1` for bug fixes, `2.1.0` for new features, `3.0.0` for ch
 | **release** run stops at *Check that the release tag matches the package version* | The tag isn't `v` + `__version__`. Delete the release and its tag on GitHub (*Releases* → the release → *Delete*; *Tags* → the tag → *Delete*), fix the version or the tag, and publish the release again. |
 | Publish step fails with `invalid-publisher` | PyPI did not recognise the workflow: the owner, repository, workflow file name or environment name in Part 2 doesn't match exactly. Fix it on PyPI/TestPyPI and run the workflow again. |
 | Publish step fails with `File already exists` | That version number is already on (Test)PyPI and can't be uploaded again. Use a new version number. |
+| A job fails with *The job was not acquired by Runner of type hosted even after multiple attempts* | GitHub had no machine free for that system (most often macOS). Not a problem in TUPÃ2: click *Re-run jobs → Re-run failed jobs*, or wait a while. A macOS failure in **release** does not block publishing. |
 | The release run waits and does nothing | The `pypi` environment needs your approval: *Review deployments* → *Approve and deploy*. |
 | PyPI page shows broken images | The repository isn't public, or the default branch isn't `main`. The page can't be changed for an existing version; fix it for the next release. |
 | conda-forge linter complains about `python_min` or `noarch` | Keep `python ${{ python_min }}.*` in `host`, `python >=${{ python_min }}` in `run`, and `python_version: ${{ python_min }}.*` in the tests, as in the recipe. |

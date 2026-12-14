@@ -49,7 +49,12 @@ jobs:
     name: Install on ${{ matrix.os }}
     needs: build
     runs-on: ${{ matrix.os }}
+    # macOS runners are sometimes unavailable ("job was not acquired by
+    # Runner"). The package is pure Python and the tests workflow already
+    # covers macOS, so a macOS problem here does not block publishing.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
