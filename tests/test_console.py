@@ -85,3 +85,25 @@ def test_no_summary_without_warnings(tmp_path):
     out, _ = run(tmp_path, ATOM)
     assert "WARNING summary" not in out
     assert "# Warnings repeated" not in (tmp_path / "out" / "run_info.log").read_text()
+
+
+def test_dev_appends_time_profile(tmp_path):
+    out, _ = run(tmp_path, ATOM, flags=["--dev"])
+    assert "Time profile written to" in out
+    assert "__PROFILER_DATA__" not in out
+    log = (tmp_path / "out" / "run_info.log").read_text(encoding="utf-8")
+    table = log[log.index("# Time profile (--dev): total"):].splitlines()
+    labels = ["Setup", "Reading trajectory frames", "Updating probe and environment",
+              "Electric field calculation", "Per-residue statistics", "Writing output files",
+              "Other"]
+    assert len(table) == 1 + len(labels)
+    for line, label in zip(table[1:], labels):
+        assert line.startswith("#   " + label)
+    shares = [float(line.split()[-2]) for line in table[1:]]
+    assert abs(sum(shares) - 100.0) < 0.5           # rows add up to the total
+
+
+def test_no_time_profile_without_dev(tmp_path):
+    out, _ = run(tmp_path, ATOM)
+    assert "Time profile" not in out
+    assert "Time profile" not in (tmp_path / "out" / "run_info.log").read_text(encoding="utf-8")

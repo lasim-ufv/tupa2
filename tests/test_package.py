@@ -6,6 +6,7 @@
 Run with:  python -m pytest
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -22,7 +23,9 @@ def run(*args, command=(sys.executable, "-m", "tupa2"), cwd=None):
 
 
 def test_version():
-    assert tupa2.__version__ == "2.0.0"
+    # Release numbers such as 2.0.0, 2.0.0a1, 2.0.0rc2 or 2.0.0.post1
+    assert re.fullmatch(r"\d+\.\d+\.\d+((a|b|rc)\d+)?(\.post\d+)?(\.dev\d+)?",
+                        tupa2.__version__)
     assert run("-version").strip() == f"TUPÃ2 {tupa2.__version__}"
     assert run("--version").strip() == f"TUPÃ2 {tupa2.__version__}"
 

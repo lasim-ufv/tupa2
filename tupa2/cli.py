@@ -4,11 +4,11 @@
 import sys
 import os
 import argparse
-import timeit
 import importlib
 import warnings
 import random
 from dataclasses import dataclass, field
+from time import perf_counter
 from typing import Any, List
 
 import MDAnalysis as mda
@@ -29,8 +29,8 @@ from tupa2.lib import tupa_help
 from tupa2.lib import format
 from tupa2.lib.quotes import QUOTES
 from tupa2.lib.utils import (
-    RepeatedWarnings, check_box_vectors, create_probe_selection, frame_time,
-    select_frames,
+    Profiler, RepeatedWarnings, check_box_vectors, create_probe_selection,
+    frame_time, select_frames,
 )
 from tupa2.lib.config_parser import Configuration
 #####################################
@@ -47,9 +47,9 @@ class TupaContext:
     loop, field calculation, per-residue aggregation, result writing, and
     post-processing of averages.
 
-    The ``profiler`` dictionary is mutable and is updated by the handler
-    throughout execution; the orchestrator consumes it at the end to emit
-    the profiling report.
+    ``profiler`` (lib/utils.Profiler) accumulates the time of each stage;
+    it only measures with ``--dev``. The orchestrator appends its table to
+    run_info.log at the end.
     """
     universe: Any
     config: Any
@@ -58,14 +58,7 @@ class TupaContext:
     outdir: str
     dumptime: List[float]
     frames: Any  # trajectory slice selected by -begin / -end / -skip
-    profiler: dict = field(
-        default_factory=lambda: {
-            "t_mda": 0.0,
-            "t_math": 0.0,
-            "t_io": 0.0,
-            "t_agg": 0.0,
-        }
-    )
+    profiler: Any = field(default_factory=Profiler)  # --dev: stage timings
     verbose: bool = False        # -verbose: one line per frame, every warning
     warnings: Any = None         # RepeatedWarnings shared with the mode
 
@@ -109,8 +102,8 @@ def build_parser():
     ap.add_argument("-version", "--version", action="version",
                     version=f"TUPÃ2 {__version__}",
                     help="Print the version and exit.")
-    # Dev CLI arguments (hidden from standard help)
-    ap.add_argument("--profile", action="store_true", help=argparse.SUPPRESS)
+    # Developer option (hidden from -h): time profile in run_info.log
+    ap.add_argument("--dev", action="store_true", help=argparse.SUPPRESS)
     return ap
 
 
@@ -206,7 +199,7 @@ def main(argv=None):
         )
         sys.exit(0)
 
-    t_init_start = timeit.default_timer()
+    t_init_start = perf_counter()
 
     ###############################################################################
     # Parse input paths and configuration
@@ -320,7 +313,8 @@ def main(argv=None):
 
     setup_grid_engine(config.mode, cmd.ncpus)
 
-    t_init = timeit.default_timer() - t_init_start
+    profiler = Profiler(enabled=cmd.dev)
+    profiler.add("setup", perf_counter() - t_init_start)
 
     ###############################################################################
     # Build context and dispatch to the mode handler
@@ -334,6 +328,7 @@ def main(argv=None):
         frames=frames,
         verbose=cmd.verbose,
         warnings=RepeatedWarnings(verbose=cmd.verbose),
+        profiler=profiler,
     )
 
     dispatch(config, context)
@@ -343,26 +338,16 @@ def main(argv=None):
 
     ###############################################################################
     # Final timing report
-    t_init_stop = timeit.default_timer()
+    runtime = perf_counter() - t_init_start
+    profiler.report(runtime, logfile=os.path.join(outdir, "run_info.log"))
     print("\n>>> Calculation complete!")
-    print(">>> Runtime: {} sec".format(round(t_init_stop - t_init_start, 2)))
+    print(">>> Runtime: {} sec".format(round(runtime, 2)))
 
     # My gift to you: a random Brazilian literature quote
     if QUOTES:
         print("\n" + "-" * 68)
         print("  " + random.choice(QUOTES))
         print("-" * 68)
-
-    if cmd.profile:
-        import json
-        report = {
-            "t_initialization": t_init,
-            "t_mdanalysis_load": context.profiler["t_mda"],
-            "t_math_core": context.profiler["t_math"],
-            "t_aggregation": context.profiler["t_agg"],
-            "t_io_disk": context.profiler["t_io"],
-        }
-        print(f"__PROFILER_DATA__:{json.dumps(report)}", flush=True)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ This module provides:
 import os
 import re
 import sys
+from time import perf_counter
 import warnings
 
 import numpy as np
@@ -285,6 +286,133 @@ def frame_progress(frames, verbose=False, label=""):
         nrows=rows if rows > 0 else 24,
         mininterval=0.2 if interactive else 30.0, ascii=not interactive,
     )
+
+
+class _NoTimer:
+    """Context manager that does nothing (profiling off)."""
+
+    __slots__ = ()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+_NO_TIMER = _NoTimer()
+
+
+class _SectionTimer:
+    """Adds the time spent inside ``with`` to one profiler category.
+
+    One instance per category, created once and reused, so timing a block
+    costs two clock reads and an addition. Not reentrant: do not nest a
+    category inside itself.
+    """
+
+    __slots__ = ("totals", "name", "t0")
+
+    def __init__(self, totals, name):
+        self.totals = totals
+        self.name = name
+        self.t0 = 0.0
+
+    def __enter__(self):
+        self.t0 = perf_counter()
+        return self
+
+    def __exit__(self, *exc):
+        self.totals[self.name] += perf_counter() - self.t0
+        return False
+
+
+class Profiler:
+    """Wall-clock time per stage of a run (``--dev``).
+
+    Usage in a mode::
+
+        for ts in profiler.iterate(frames, "read"):   # time to read frames
+            with profiler.section("math"):
+                ...
+
+    When disabled (the default), ``section`` returns a shared object that
+    does nothing and ``iterate`` returns the iterable unchanged, so a
+    normal run pays practically nothing.
+    """
+
+    # Category -> label in the report, in report order
+    LABELS = {
+        "setup": "Setup (topology, trajectory, selections)",
+        "read": "Reading trajectory frames",
+        "mda": "Updating probe and environment",
+        "math": "Electric field calculation",
+        "agg": "Per-residue statistics and averages",
+        "io": "Writing output files",
+    }
+
+    def __init__(self, enabled=False):
+        self.enabled = enabled
+        self.totals = dict.fromkeys(self.LABELS, 0.0)
+        self._timers = {}
+
+    def section(self, name):
+        """Context manager adding the time of its block to ``name``."""
+        if not self.enabled:
+            return _NO_TIMER
+        timer = self._timers.get(name)
+        if timer is None:
+            self.totals.setdefault(name, 0.0)
+            timer = self._timers[name] = _SectionTimer(self.totals, name)
+        return timer
+
+    def add(self, name, seconds):
+        """Add a time measured elsewhere (e.g. the setup) to ``name``."""
+        if self.enabled:
+            self.totals[name] = self.totals.get(name, 0.0) + seconds
+
+    def iterate(self, iterable, name):
+        """Yield from ``iterable``, adding the time of each step to ``name``."""
+        if not self.enabled:
+            return iterable
+        return self._timed(iterable, name)
+
+    def _timed(self, iterable, name):
+        totals = self.totals
+        totals.setdefault(name, 0.0)
+        it = iter(iterable)
+        clock = perf_counter
+        while True:
+            t0 = clock()
+            try:
+                item = next(it)
+            except StopIteration:
+                totals[name] += clock() - t0
+                return
+            totals[name] += clock() - t0
+            yield item
+
+    def table(self, total):
+        """Readable report: seconds and share of ``total`` per category."""
+        width = max(len(label) for label in self.LABELS.values())
+        rows = [(self.LABELS.get(name, name), seconds)
+                for name, seconds in self.totals.items()]
+        other = max(total - sum(seconds for _, seconds in rows), 0.0)
+        rows.append(("Other (progress bar, Python overhead)", other))
+        width = max(width, max(len(label) for label, _ in rows))
+        lines = [f"# Time profile (--dev): total {total:.2f} s"]
+        for label, seconds in rows:
+            share = 100.0 * seconds / total if total > 0 else 0.0
+            lines.append(f"#   {label:<{width}}  {seconds:9.2f} s  {share:5.1f} %")
+        return "\n".join(lines) + "\n"
+
+    def report(self, total, logfile):
+        """Append the table to ``logfile`` (run_info.log)."""
+        if not self.enabled:
+            return
+        with open(logfile, "a", encoding="utf-8") as fh:
+            fh.write("\n" + self.table(total))
+        print(f">>> Time profile written to {logfile}")
 
 
 class RepeatedWarnings:

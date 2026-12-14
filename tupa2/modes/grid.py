@@ -41,12 +41,12 @@ out even when it lies inside the grid. Choose ``solvent_cutoff`` to cover
 the region of interest, or select the solvent you want directly in
 ``sele_environment``.
 
-The ``context.profiler`` dictionary is updated with timings for the
-MDAnalysis, math, and I/O phases; ``tupa2/cli.py`` reads it after ``run()``
-returns to emit the profiling JSON.
+``context.profiler`` (lib/utils.Profiler, on with ``--dev``) times the
+stages of the run: reading frames, updating probe and environment, the
+field calculation, per-residue statistics and output. ``tupa2/cli.py``
+appends the resulting table to run_info.log. With ``--dev`` off, the
+``with profiler.section(...)`` blocks cost practically nothing.
 """
-
-import timeit
 
 import numpy as np
 
@@ -114,15 +114,14 @@ def run(context):
 
     #####################################
     # Open the timeseries file (writes the header)
-    t0_io = timeit.default_timer()
-    outgrid = format.open_grid_timeseries(
-        outdir, n_frames, Mx, My, Mz, config.dt,
-        grid_size, grid_center, grid_resolution,
-        first_frame=first_frame,
-        skip=frame_step,
-    )
-    format.write_grid_postprocess_script(outdir)
-    profiler["t_io"] += timeit.default_timer() - t0_io
+    with profiler.section("io"):
+        outgrid = format.open_grid_timeseries(
+            outdir, n_frames, Mx, My, Mz, config.dt,
+            grid_size, grid_center, grid_resolution,
+            first_frame=first_frame,
+            skip=frame_step,
+        )
+        format.write_grid_postprocess_script(outdir)
 
     #####################################
     # Loop over the trajectory
@@ -141,7 +140,9 @@ def run(context):
             np.round(env_raw_selection.charges, 6) * ELEMENTARY_CHARGE
         )
 
-    for ts in frame_progress(frames, context.verbose, "GRID mode"):
+    for ts in profiler.iterate(
+        frame_progress(frames, context.verbose, "GRID mode"), "read"
+    ):
         time = frame_time(config.dt, ts.frame)
 
         if context.verbose:
@@ -156,23 +157,21 @@ def run(context):
         # grid center (a single point). See the module docstring.
 
         if env_update_required:
-            t0_mda = timeit.default_timer()
-            enviroment_selection = update_environment(
-                u, config, env_raw_selection, grid_center,
-                warning_log=context.warnings, time=time,
-            )
-            atom_positions_m = enviroment_selection.positions * ANGSTROM_TO_M
-            atom_charges_C = (
-                np.round(enviroment_selection.charges, 6) * ELEMENTARY_CHARGE
-            )
-            profiler["t_mda"] += timeit.default_timer() - t0_mda
+            with profiler.section("mda"):
+                enviroment_selection = update_environment(
+                    u, config, env_raw_selection, grid_center,
+                    warning_log=context.warnings, time=time,
+                )
+                atom_positions_m = enviroment_selection.positions * ANGSTROM_TO_M
+                atom_charges_C = (
+                    np.round(enviroment_selection.charges, 6) * ELEMENTARY_CHARGE
+                )
 
         else:
             enviroment_selection = env_raw_selection
-            t0_mda = timeit.default_timer()
-            atom_positions_m = enviroment_selection.positions * ANGSTROM_TO_M
-            atom_charges_C = env_raw_charges_C
-            profiler["t_mda"] += timeit.default_timer() - t0_mda
+            with profiler.section("mda"):
+                atom_positions_m = enviroment_selection.positions * ANGSTROM_TO_M
+                atom_charges_C = env_raw_charges_C
 
         # Dump a specific frame if requested
         if float(time) in dumptime:
@@ -181,31 +180,28 @@ def run(context):
 
         #####################################
         # Compute the field on the grid in Z-slabs
-        t0_math = timeit.default_timer()
-        if math_numba.AVAILABLE:
-            E_grid = math_numba.compute_field_on_grid(
-                xs_m, ys_m, zs_m, atom_positions_m, atom_charges_C,
-            )
-        else:
-            E_grid = np.zeros((3, Mx, My, Mz), dtype=np.float64)
-            for slab_start in range(0, Mz, DEFAULT_CHUNK_SIZE):
-                slab_end = min(slab_start + DEFAULT_CHUNK_SIZE, Mz)
-                E_slab = compute_field_on_grid(
-                    xs_m, ys_m, zs_m[slab_start:slab_end],
-                    atom_positions_m, atom_charges_C,
+        with profiler.section("math"):
+            if math_numba.AVAILABLE:
+                E_grid = math_numba.compute_field_on_grid(
+                    xs_m, ys_m, zs_m, atom_positions_m, atom_charges_C,
                 )
-                E_grid[:, :, :, slab_start:slab_end] = E_slab
-        profiler["t_math"] += timeit.default_timer() - t0_math
+            else:
+                E_grid = np.zeros((3, Mx, My, Mz), dtype=np.float64)
+                for slab_start in range(0, Mz, DEFAULT_CHUNK_SIZE):
+                    slab_end = min(slab_start + DEFAULT_CHUNK_SIZE, Mz)
+                    E_slab = compute_field_on_grid(
+                        xs_m, ys_m, zs_m[slab_start:slab_end],
+                        atom_positions_m, atom_charges_C,
+                    )
+                    E_grid[:, :, :, slab_start:slab_end] = E_slab
 
         #####################################
         # Write one line: (Ex, Ey, Ez) triplet per point in raster order
-        t0_io = timeit.default_timer()
-        outgrid.write(format.fmt_grid_frame_line(E_grid))
-        profiler["t_io"] += timeit.default_timer() - t0_io
+        with profiler.section("io"):
+            outgrid.write(format.fmt_grid_frame_line(E_grid))
 
     #####################################
     # Close output
-    t0_io = timeit.default_timer()
-    outgrid.close()
-    profiler["t_io"] += timeit.default_timer() - t0_io
+    with profiler.section("io"):
+        outgrid.close()
 
