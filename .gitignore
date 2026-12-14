@@ -5,3 +5,5 @@ dist/
 *.egg-info/
 .pytest_cache/
 tupa_results/
+*.diff
+*.patch

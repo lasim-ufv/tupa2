@@ -129,7 +129,7 @@ redefine_box        = {config.redefine_box}
 
     os.makedirs(outdir, exist_ok=True)
     outpath = os.path.join(outdir, "run_info.log")
-    with open(outpath, "w") as out:
+    with open(outpath, "w", encoding="utf-8") as out:
         out.write(runinfo)
 
     print(runinfo)
@@ -155,7 +155,7 @@ def open_outputs(outdir):
         ``(out, outres, outangle, outprobe)`` file handles. The caller
         is responsible for closing them.
     """
-    out = open(os.path.join(outdir, "elecfield.dat"), "w")
+    out = open(os.path.join(outdir, "elecfield.dat"), "w", encoding="utf-8")
     out.write(
         '@    title "Electric Field"\n'
         '@    xaxis  label "Time (ps)"\n'
@@ -167,7 +167,7 @@ def open_outputs(outdir):
     )
     out.write("@type xy\n")
 
-    outres = open(os.path.join(outdir, "elecfield_per_residue.dat"), "w")
+    outres = open(os.path.join(outdir, "elecfield_per_residue.dat"), "w", encoding="utf-8")
     outres.write(
         '@    title "Magnitude of Electric Field"\n'
         '@    xaxis  label "Residues"\n'
@@ -179,14 +179,14 @@ def open_outputs(outdir):
     )
     outres.write("@type xydy\n")
 
-    outangle = open(os.path.join(outdir, "spatial_deviation.dat"), "w")
+    outangle = open(os.path.join(outdir, "spatial_deviation.dat"), "w", encoding="utf-8")
     outangle.write(
         "#time   Angle(Efield(t), avg_field)   "
         "Projection(Efield(t), avg_field)   "
         "Alignment(Efield(t), avg_field)\n"
     )
 
-    outprobe = open(os.path.join(outdir, "probe_info.dat"), "w")
+    outprobe = open(os.path.join(outdir, "probe_info.dat"), "w", encoding="utf-8")
     outprobe.write("#time     probe_coordinates\n")
 
     return out, outres, outangle, outprobe
@@ -209,7 +209,7 @@ def open_outputs_bond(outdir):
         caller is responsible for closing them.
     """
     outproj = open(
-        os.path.join(outdir, "elecfield_proj_onto_bond.dat"), "w"
+        os.path.join(outdir, "elecfield_proj_onto_bond.dat"), "w", encoding="utf-8"
     )
     outproj.write(
         '@    title "Efield_Projection"\n'
@@ -222,7 +222,7 @@ def open_outputs_bond(outdir):
     )
     outproj.write("@type xy\n")
 
-    outalig = open(os.path.join(outdir, "elecfield_alignment.dat"), "w")
+    outalig = open(os.path.join(outdir, "elecfield_alignment.dat"), "w", encoding="utf-8")
     outalig.write(
         '@    title "Efield_Projection"\n'
         '@    xaxis  label "Time (ps)"\n'
@@ -232,7 +232,7 @@ def open_outputs_bond(outdir):
     outalig.write("@type xy\n")
 
     outresbond = open(
-        os.path.join(outdir, "residue_alignment_to_bond.dat"), "w"
+        os.path.join(outdir, "residue_alignment_to_bond.dat"), "w", encoding="utf-8"
     )
     outresbond.write(
         '@    title "Residue field projected onto the bond axis"\n'
@@ -245,7 +245,7 @@ def open_outputs_bond(outdir):
     )
     outresbond.write("@type xydy\n")
 
-    outrbond = open(os.path.join(outdir, "bond_axis_info.dat"), "w")
+    outrbond = open(os.path.join(outdir, "bond_axis_info.dat"), "w", encoding="utf-8")
     outrbond.write(
         "#time       rbondvec_in_meters                                   "
         "rbond_magnitude             rbond_unit_vector\n"
@@ -288,7 +288,7 @@ def open_grid_timeseries(
         Open file handle. The caller is responsible for closing it.
     """
     path = os.path.join(outdir, "elecfield_grid.dat")
-    fh = open(path, "w")
+    fh = open(path, "w", encoding="utf-8")
     fh.write(
         "# GRID mode timeseries\n"
         f"# n_frames={n_frames} Mx={Mx} My={My} Mz={Mz} dt={dt}ps "
@@ -320,7 +320,7 @@ import numpy as np
 def parse_header(path):
     """Extract ``key=value`` pairs from the comment lines of ``path``."""
     meta = {}
-    with open(path) as fh:
+    with open(path, encoding="utf-8-sig") as fh:
         for line in fh:
             if not line.startswith("#"):
                 break
@@ -335,7 +335,7 @@ def load(path):
     n_frames = int(meta["n_frames"])
     Mx, My, Mz = int(meta["Mx"]), int(meta["My"]), int(meta["Mz"])
     print(f"Loading {path} ({n_frames} frames, {Mx}x{My}x{Mz} points) ...")
-    data = np.loadtxt(path, comments="#")
+    data = np.loadtxt(path, comments="#", encoding="utf-8-sig")
     return data.reshape(n_frames, Mx, My, Mz, 3), meta
 
 
@@ -363,7 +363,7 @@ def write_stats(E, meta, avg_path, std_path):
         vec_avg[..., 0].ravel(), vec_avg[..., 1].ravel(),
         vec_avg[..., 2].ravel(),
     ])
-    np.savetxt(avg_path, table_avg, fmt=fmt, comments="",
+    np.savetxt(avg_path, table_avg, fmt=fmt, comments="", encoding="utf-8",
                header=(f"# GRID mode: time-averaged field over {n_frames} frames\n"
                        "# x(A) y(A) z(A) |E|_avg Ex_avg Ey_avg Ez_avg (MV/cm)"))
     print(f"Wrote {avg_path}")
@@ -373,7 +373,7 @@ def write_stats(E, meta, avg_path, std_path):
         vec_std[..., 0].ravel(), vec_std[..., 1].ravel(),
         vec_std[..., 2].ravel(),
     ])
-    np.savetxt(std_path, table_std, fmt=fmt, comments="",
+    np.savetxt(std_path, table_std, fmt=fmt, comments="", encoding="utf-8",
                header=(f"# GRID mode: std dev over {n_frames} frames\n"
                        "# x(A) y(A) z(A) |E|_std Ex_std Ey_std Ez_std (MV/cm)"))
     print(f"Wrote {std_path}")
@@ -437,7 +437,7 @@ def write_grid_postprocess_script(outdir):
         ``postprocess_grid.py`` and made executable.
     """
     path = os.path.join(outdir, "postprocess_grid.py")
-    with open(path, "w") as fh:
+    with open(path, "w", encoding="utf-8") as fh:
         fh.write(_GRID_POSTPROCESS_SCRIPT)
     os.chmod(path, 0o755)
     #print(f">>> Wrote post-processing script to {path}")

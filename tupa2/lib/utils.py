@@ -317,7 +317,7 @@ class RepeatedWarnings:
             print(f">>> WARNING summary: {kind} in {len(entries)} of "
                   f"{n_frames} analysed frames{where}")
         if logfile:
-            with open(logfile, "a") as fh:
+            with open(logfile, "a", encoding="utf-8") as fh:
                 fh.write("\n# Warnings repeated during the run "
                          "(time in ps, message)\n")
                 for kind, entries in self._entries.items():
@@ -550,7 +550,7 @@ def create_probe_selection(universe, config):
                 ">>> ERROR: file_of_coordinates not found: "
                 f"{config.file_of_coordinates}\n"
             )
-        with open(config.file_of_coordinates, "r") as coord_file:
+        with open(config.file_of_coordinates, "r", encoding="utf-8-sig") as coord_file:
             for n_line, line in enumerate(coord_file, start=1):
                 stripped = line.strip()
                 if not stripped or stripped[0] in ("#", "@"):
@@ -758,7 +758,7 @@ def dump_grid_as_xyz(outdir, xs, ys, zs, fname="grid_points.xyz"):
     positions = np.column_stack([X.ravel(), Y.ravel(), Z.ravel()])
 
     outpath = os.path.join(outdir, fname)
-    with open(outpath, "w") as fh:
+    with open(outpath, "w", encoding="utf-8") as fh:
         fh.write(f"{len(positions)}\n")
         fh.write(
             f"TUPA2 grid points ({Mx} x {My} x {Mz}), same order as "

@@ -140,7 +140,7 @@ class Configuration:
                 f">>> Configuration file not found: {self.configinput}\n"
             )
 
-        self.config.read(self.configinput)
+        self.config.read(self.configinput, encoding="utf-8-sig")
 
         for section in self.config.sections():
             if section not in _ALLOWED_SECTIONS:

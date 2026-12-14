@@ -169,6 +169,14 @@ def pymol_plugin_path():
 
 def main(argv=None):
     """Entry point of the ``tupa2`` command (also ``python -m tupa2``)."""
+    # Consoles whose encoding lacks a character TUPÃ2 prints (Ã, —, ...)
+    # show "?" instead of stopping the run with UnicodeEncodeError.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
     ap = build_parser()
     cmd = ap.parse_args(argv)
 
@@ -189,7 +197,7 @@ def main(argv=None):
                 f"\n>>> ERROR: {cmd.template} already exists; not overwriting it. "
                 "Choose another name, e.g. -template my_config.conf\n"
             )
-        with open(cmd.template, "w") as configtemplate:
+        with open(cmd.template, "w", encoding="utf-8") as configtemplate:
             configtemplate.write(tupa_help.template_content)
         print(
             "\n>>> Configuration template file ("
