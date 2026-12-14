@@ -1,0 +1,91 @@
+# conda-forge recipe for TUPÃ2 (v1 format, built by rattler-build).
+#
+# This copy is a reference; the recipe that conda-forge uses lives in
+# github.com/conda-forge/staged-recipes (first submission) and then in
+# github.com/conda-forge/tupa2-feedstock. See RELEASING.md.
+#
+# Before submitting: set version to the PyPI release and sha256 to the
+# hash of that release's .tar.gz (shown on pypi.org/project/tupa2/#files
+# -> "view hashes").
+
+schema_version: 1
+
+context:
+  name: tupa2
+  version: "2.0.0"
+
+package:
+  name: ${{ name }}
+  version: ${{ version }}
+
+source:
+  url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
+  sha256: REPLACE_WITH_THE_SHA256_OF_THE_PYPI_TAR_GZ
+
+build:
+  number: 0
+  noarch: python
+  script: ${{ PYTHON }} -m pip install . -vv --no-deps --no-build-isolation
+  python:
+    entry_points:
+      - tupa2 = tupa2.cli:main
+
+requirements:
+  host:
+    - python ${{ python_min }}.*
+    - pip
+    - setuptools >=77
+  run:
+    - python >=${{ python_min }}
+    - mdanalysis >=2.9
+    - numpy >=1.26
+    - tqdm
+  # numba is optional (faster GRID mode); users install it with
+  # `conda install -c conda-forge numba`. This line only stops conda from
+  # pairing TUPÃ2 with a numba too old for it.
+  run_constraints:
+    - numba >=0.59
+
+tests:
+  - python:
+      imports:
+        - tupa2
+        - tupa2.cli
+        - tupa2.engines.math_numba
+      pip_check: true
+      python_version:
+        - ${{ python_min }}.*
+        - "*"
+  - requirements:
+      run:
+        - python ${{ python_min }}.*
+    script:
+      - tupa2 -version
+      - tupa2 -pymol
+  - files:
+      source:
+        - tests/
+    requirements:
+      run:
+        - python ${{ python_min }}.*
+        - pytest
+    script:
+      - pytest -v tests
+
+about:
+  homepage: https://github.com/lasim-ufv/tupa2
+  repository: https://github.com/lasim-ufv/tupa2
+  summary: Electric field analyses for molecular dynamics simulations
+  description: |
+    TUPÃ2 computes the electric field that a chosen set of atoms exerts on a
+    point of interest (an atom, a bond, a coordinate, a list of points or a
+    3D grid) in every frame of a molecular dynamics trajectory, with
+    per-residue contributions. It reads every topology and trajectory format
+    that MDAnalysis supports, from additive or polarizable force fields.
+    Install numba as well for a faster GRID mode.
+  license: GPL-3.0-only
+  license_file: LICENSE
+
+extra:
+  recipe-maintainers:
+    - mdpoleto

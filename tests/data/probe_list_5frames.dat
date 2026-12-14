@@ -1,0 +1,7 @@
+# one X,Y,Z probe position per trajectory frame (5 frames)
+# frame i -> (0.5*i, 0.25*i, 0)
+0.0,0.0,0.0
+0.5,0.25,0.0
+1.0,0.5,0.0
+1.5,0.75,0.0
+2.0,1.0,0.0

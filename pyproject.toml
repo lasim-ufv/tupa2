@@ -1,0 +1,59 @@
+# Package definition for TUPÃ2, used by pip, PyPI and conda-forge.
+# The version is read from tupa2/__init__.py (__version__).
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tupa2"
+dynamic = ["version"]
+description = "Electric field analyses for molecular dynamics simulations"
+readme = "README.md"
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Marcelo D. Polêto" },
+    { name = "Justin A. Lemkul" },
+]
+requires-python = ">=3.10"
+dependencies = [
+    "MDAnalysis>=2.9",
+    "numpy>=1.26",
+    "tqdm",
+]
+keywords = [
+    "electric field", "molecular dynamics", "MDAnalysis",
+    "polarizable force field", "Drude", "electrostatics",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Chemistry",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+
+[project.optional-dependencies]
+# pip install "tupa2[fast]": numba engine for GRID mode (several times faster, multi-core)
+fast = ["numba"]
+# pip install "tupa2[test]": run the test suite
+test = ["pytest"]
+
+[project.scripts]
+tupa2 = "tupa2.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/lasim-ufv/tupa2"
+Issues = "https://github.com/lasim-ufv/tupa2/issues"
+Paper = "https://doi.org/10.1002/jcc.26873"
+
+[tool.setuptools.dynamic]
+version = { attr = "tupa2.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["tupa2*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

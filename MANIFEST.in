@@ -1,0 +1,4 @@
+# Extra files in the source release (sdist), which conda-forge builds from.
+# The wheel contains only the tupa2 package.
+graft tests
+global-exclude __pycache__ *.py[cod]
