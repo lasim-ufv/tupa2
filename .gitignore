@@ -7,3 +7,4 @@ dist/
 tupa_results/
 *.diff
 *.patch
+RELEASING.md

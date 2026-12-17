@@ -47,9 +47,9 @@ class TupaContext:
     loop, field calculation, per-residue aggregation, result writing, and
     post-processing of averages.
 
-    ``profiler`` (lib/utils.Profiler) accumulates the time of each stage;
-    it only measures with ``--dev``. The orchestrator appends its table to
-    run_info.log at the end.
+    The ``profiler`` (lib/utils.Profiler) accumulates the time of each stage;
+    it is only measured with ``--dev``. The orchestrator appends its table at
+    the end of run_info.log.
     """
     universe: Any
     config: Any
@@ -57,7 +57,7 @@ class TupaContext:
     probe_selection: Any
     outdir: str
     dumptime: List[float]
-    frames: Any  # trajectory slice selected by -begin / -end / -skip
+    frames: Any                  # trajectory slice selected by -begin / -end / -skip
     profiler: Any = field(default_factory=Profiler)  # --dev: stage timings
     verbose: bool = False        # -verbose: one line per frame, every warning
     warnings: Any = None         # RepeatedWarnings shared with the mode
@@ -178,7 +178,7 @@ def main(argv=None):
         sys.exit(0)
 
     ###############################################################################
-    # Early exits: help and template
+    # Early exits: printing help and writing template
     if cmd.help:
         ap.print_help()
         print(tupa_help.help)
@@ -233,14 +233,14 @@ def main(argv=None):
     if not (top_file and traj_file):
         raise ValueError(
             ">>> ERROR: Topology or Trajectory not found. "
-            "Aren't you forgetting something?!\n"
+            "Please check the file paths.\n"
         )
     try:
         u = mda.Universe(top_file, traj_file)
     except Exception:
         raise ValueError(
-            ">>> ERROR: Topology or Trajectory could not be loaded. "
-            "Check your inputs!\n"
+            ">>> ERROR: Topology or Trajectory could not be loaded by MDAnalysis. "
+            "You are literally speaking the wrong language.\n"
         )
 
     # The field is computed from atomic partial charges
@@ -249,7 +249,7 @@ def main(argv=None):
     except (AttributeError, mda.exceptions.NoDataError):
         raise ValueError(
             f">>> ERROR: the topology file ({top_file}) has no atomic "
-            "partial charges, which TUPÃ needs to compute electric fields. "
+            "partial charges, which is required by TUPÃ2. "
             "Use a topology that stores them (e.g. .psf, .tpr, .prmtop).\n"
         ) from None
 
@@ -269,14 +269,14 @@ def main(argv=None):
         if not env_raw_selection:
             raise ValueError(
                 ">>> ERROR: ENVIRONMENT selection (from sele_environment) is empty. "
-                "Check your selection!\n"
+                "You may want to revisit our FAQ...\n"
             )
     except ValueError:
         raise
     except Exception:
         raise ValueError(
             ">>> ERROR: ENVIRONMENT selection (from sele_environment) "
-            "cannot be parsed. Check your selection!\n"
+            "cannot be parsed by MDanalysis. You are literally speaking the wrong language.\n"
         )
 
     if not np.any(env_raw_selection.charges):

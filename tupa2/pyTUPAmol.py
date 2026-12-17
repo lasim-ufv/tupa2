@@ -13,7 +13,7 @@ CREATION
 	(c) Marcelo D. Poleto, Feb 2022. Virginia Tech
 	This script was based on 'cgo_arrow.py' by Thomas Holder.
 	Dec 2026 (TUPÃ2): stdev cone built from the arrow vector, so it is
-	correct for probes away from the origin. Tested with PyMOL 3.2.
+	correct for probes away from the origin. Tested with PyMOL 2.5.
 DESCRIPTION
 	Allows the user to create arrows representing:
 	1) vector between 2 selected atoms (atom1 -> atom2)

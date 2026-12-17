@@ -4,7 +4,7 @@
 """
 Brazilian literature quotes for TUPÃ2.
 
-A collection of 100 quotes from Brazilian authors, translated into English.
+A collection of quotes from Brazilian authors, translated into English.
 Each entry is a single string formatted as:
 
     "English quote" — Author Name

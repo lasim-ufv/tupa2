@@ -17,7 +17,7 @@ header = """
 	#                                                                         #
 	#                    Marcelo D Polêto, Justin A Lemkul                    #
 	#                                                                         #
-	#  If you use TUPÃ, please cite:                                          #
+	#  If you use TUPÃ2, please cite:                                         #
 	#  TUPÃ: Electric field analyses for molecular simulations                #
 	#  J. Comput. Chem. 43 (16), 1113-1119 (2022)                             #
 	#  https://doi.org/10.1002/jcc.26873                                      #
@@ -31,6 +31,7 @@ header = """
 template_content = """# TUPÃ2 configuration file
 # Lines starting with # are comments. Only the keys of the chosen mode are used.
 
+###########################################################################
 [Environment Selection]
 # Atoms that exert the electric field (MDAnalysis selection)
 sele_environment    = protein
@@ -78,6 +79,7 @@ dt                  = 10
 # Only for trajectories without box information
 redefine_box        = False
 boxdimensions       = [80, 80, 80, 90, 90, 90]   # a, b, c (A), alpha, beta, gamma (deg)
+###########################################################################
 
 # NOTES
 # 1- All selections use MDAnalysis syntax.
@@ -89,8 +91,9 @@ boxdimensions       = [80, 80, 80, 90, 90, 90]   # a, b, c (A), alpha, beta, gam
 """
 
 help = """
-  # Configuration file inputs
   ###########################################################################
+  # Configuration file inputs
+
   [Environment Selection]
   sele_environment    = (string)                         [required]
 
@@ -119,9 +122,9 @@ help = """
   redefine_box        = (True/False)                     [default: False]
   boxdimensions       = [a, b, c, alpha, beta, gamma]    [required if redefine_box]
 
-
-  # Description
   ###########################################################################
+  # Description
+  
   [Environment Selection]
   sele_environment    = atoms that exert the electric field (MDAnalysis
                         selection). Their partial charges are read from the
@@ -187,9 +190,9 @@ help = """
   boxdimensions       = [a, b, c, alpha, beta, gamma]: edge lengths in
                         Angstrom and angles in degrees.
 
-
-  # Output files (in -outdir)
   ###########################################################################
+  # Output files (in -outdir)
+  
   run_info.log                  parameters of the run
   probe_info.dat                probe position per frame
   elecfield.dat                 |E|, Ex, Ey, Ez per frame (MV/cm), with
