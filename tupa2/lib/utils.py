@@ -27,6 +27,8 @@ import numpy as np
 from MDAnalysis.lib import mdamath
 from MDAnalysis.lib.distances import apply_PBC, minimize_vectors
 
+from tupa2.lib.errors import TupaError
+
 
 ##############################################################
 # Vector algebra helpers
@@ -518,9 +520,9 @@ def select_frames(n_frames, dt, begin=None, end=None, skip=1):
     if skip is None:
         skip = 1
     if int(skip) != skip or skip < 1:
-        raise ValueError(">>> ERROR: -skip must be an integer >= 1!\n")
+        raise TupaError(">>> ERROR: -skip must be an integer >= 1!\n")
     if begin is not None and end is not None and begin > end:
-        raise ValueError(
+        raise TupaError(
             f">>> ERROR: -begin ({begin} ps) is larger than -end ({end} ps)!\n"
         )
 
@@ -532,7 +534,7 @@ def select_frames(n_frames, dt, begin=None, end=None, skip=1):
     )
     if start >= stop:
         first, last = frame_time(dt, 0), frame_time(dt, n_frames - 1)
-        raise ValueError(
+        raise TupaError(
             ">>> ERROR: no frames between -begin and -end! The trajectory "
             f"spans {first} to {last} ps (dt = {dt} ps).\n"
         )
@@ -542,6 +544,33 @@ def select_frames(n_frames, dt, begin=None, end=None, skip=1):
 ##############################################################
 # Mode-specific helpers
 ##############################################################
+
+
+def select_or_explain(universe, expression, role, option, updating=False):
+    """``universe.select_atoms(expression)``, or a TupaError that says why not.
+
+    ``role`` ("PROBE", "ENVIRONMENT") and ``option`` (the configuration key)
+    only name the selection in the message, which also shows the expression
+    and, for a selection that cannot be read, MDAnalysis' reason.
+    """
+    try:
+        selection = universe.select_atoms(expression, updating=updating)
+    except Exception as exc:
+        raise TupaError(
+            f">>> ERROR: {role} selection (from {option}) cannot be parsed by "
+            "MDAnalysis. You are literally speaking the wrong language.\n"
+            f"    {option} = {expression}\n"
+            f"    MDAnalysis: {exc}\n"
+            "    Check the selection syntax: "
+            "https://docs.mdanalysis.org/stable/documentation_pages/selections.html\n"
+        ) from exc
+    if not selection:
+        raise TupaError(
+            f">>> ERROR: {role} selection (from {option}) is empty. "
+            "You may want to revisit our FAQ...\n"
+            f"    {option} = {expression}\n"
+        )
+    return selection
 
 
 def create_probe_selection(universe, config):
@@ -566,20 +595,9 @@ def create_probe_selection(universe, config):
     
     # for ATOM mode
     if config.mode == "atom":
-        try:
-            probe_selection = universe.select_atoms(
-                config.selatom, updating=True
-            )
-        except Exception as exc:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selatom) could not be "
-                "parsed. Check your selection!\n"
-            ) from exc
-        if not probe_selection:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selatom) is empty. "
-                "Check your selection!\n"
-            )
+        probe_selection = select_or_explain(
+            universe, config.selatom, "PROBE", "selatom", updating=True
+        )
 
         print("\n>>> Running in ATOM mode!")
         if len(probe_selection) > 1:
@@ -598,48 +616,26 @@ def create_probe_selection(universe, config):
 
     # for BOND mode
     if config.mode == "bond":
-        try:
-            bond1 = universe.select_atoms(
-                config.selbond1, updating=True
-            )
-        except Exception as exc:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selbond1) could not be "
-                "parsed. Check your selection!\n"
-            ) from exc
-        if not bond1:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selbond1) is empty. "
-                "Check your selection!\n"
-            )
+        bond1 = select_or_explain(
+            universe, config.selbond1, "PROBE", "selbond1", updating=True
+        )
 
-        try:
-            bond2 = universe.select_atoms(
-                config.selbond2, updating=True
-            )
-        except Exception as exc:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selbond2) could not be "
-                "parsed. Check your selection!\n"
-            ) from exc
-        if not bond2:
-            raise ValueError(
-                ">>> ERROR: PROBE selection (from selbond2) is empty. "
-                "Check your selection!\n"
-            )
+        bond2 = select_or_explain(
+            universe, config.selbond2, "PROBE", "selbond2", updating=True
+        )
 
         for label, expr, sel in (
             ("selbond1", config.selbond1, bond1),
             ("selbond2", config.selbond2, bond2),
         ):
             if len(sel) != 1:
-                raise ValueError(
+                raise TupaError(
                     f">>> ERROR: in BOND mode, {label} must select exactly "
                     f"one atom, but '{expr}' selects {len(sel)} atoms "
                     f"({sel.atoms})!\n"
                 )
         if bond1.atoms[0].index == bond2.atoms[0].index:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in BOND mode, selbond1 and selbond2 must select "
                 "two different atoms!\n"
             )
@@ -674,7 +670,7 @@ def create_probe_selection(universe, config):
         print("\n>>> Running in LIST mode!")
         probe_selection = []
         if not os.path.isfile(config.file_of_coordinates):
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: file_of_coordinates not found: "
                 f"{config.file_of_coordinates}\n"
             )
@@ -686,7 +682,7 @@ def create_probe_selection(universe, config):
                 # X, Y, Z separated by commas and/or spaces/tabs
                 parts = [p for p in re.split(r"[,\s]+", stripped) if p]
                 if len(parts) != 3:
-                    raise ValueError(
+                    raise TupaError(
                         ">>> ERROR: File of coordinates could not be "
                         f"parsed (line {n_line}: '{stripped}')! Expecting 3 "
                         "columns (X, Y, Z) separated by commas and/or "
@@ -695,7 +691,7 @@ def create_probe_selection(universe, config):
                 try:
                     x, y, z = (float(p) for p in parts)
                 except ValueError as exc:
-                    raise ValueError(
+                    raise TupaError(
                         ">>> ERROR: File of coordinates could not be "
                         f"parsed (line {n_line}: '{stripped}')! Expecting "
                         "numbers (X, Y, Z).\n"
@@ -705,7 +701,7 @@ def create_probe_selection(universe, config):
         n_coords = len(probe_selection)
         n_frames = len(universe.trajectory)
         if n_coords != n_frames:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: File of coordinates and trajectory have "
                 f"different lengths ({n_coords} lines and "
                 f"{n_frames} frames)!\n"
@@ -727,7 +723,7 @@ def create_probe_selection(universe, config):
         print(f">>> Grid resolution: {config.grid_resolution} A\n")
         return None
     
-    raise ValueError(
+    raise TupaError(
         ">>> MODE should be 'bond', 'atom', 'coordinate' or 'list'!"
     )
 
@@ -750,8 +746,8 @@ def make_axis(size, center, resolution):
         1D array of grid coordinates, symmetric around ``center``.
     """
     if size <= 0 or resolution <= 0:
-        raise ValueError(
-            "Grid size and resolution must be positive, got "
+        raise TupaError(
+            ">>> ERROR: grid size and resolution must be positive, got "
             f"size={size}, resolution={resolution}"
         )
     n_half = int(np.floor(size / (2.0 * resolution)))
@@ -933,14 +929,14 @@ def _check_box_values(box, origin):
     box = np.asarray(box, dtype=np.float64)
     lengths, angles = box[:3], box[3:]
     if np.any(lengths <= 0) or np.any(angles <= 0) or np.any(angles >= 180):
-        raise ValueError(
+        raise TupaError(
             f">>> ERROR: invalid box in {origin}: {box.tolist()}. Expected "
             "[a, b, c, alpha, beta, gamma] with a, b, c > 0 (Angstrom) and "
             "angles between 0 and 180 degrees.\n"
         )
     vectors = mdamath.triclinic_vectors(box.astype(np.float32))
     if not np.any(vectors) or abs(np.linalg.det(vectors)) < 1e-6:
-        raise ValueError(
+        raise TupaError(
             f">>> ERROR: the box in {origin} ({box.tolist()}) has no volume "
             "(the angles are not compatible).\n"
         )
@@ -975,7 +971,7 @@ def check_box_vectors(universe, config):
     if (current is None or np.all(current[:3] == 0)
             or np.all(current[:3] == 1)):
         found = "none" if current is None else np.round(current, 3).tolist()
-        raise ValueError(
+        raise TupaError(
             ">>> ERROR: the trajectory has no box information (first frame: "
             f"{found}). Set redefine_box = True and boxdimensions = "
             "[a, b, c, alpha, beta, gamma] in [Box Info].\n"

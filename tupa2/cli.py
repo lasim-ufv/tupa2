@@ -30,9 +30,10 @@ from tupa2.lib import format
 from tupa2.lib.quotes import QUOTES
 from tupa2.lib.utils import (
     Profiler, RepeatedWarnings, check_box_vectors, create_probe_selection,
-    frame_time, select_frames,
+    frame_time, select_frames, select_or_explain,
 )
 from tupa2.lib.config_parser import Configuration
+from tupa2.lib.errors import TupaError
 #####################################
 
 VALID_MODES = {"atom", "bond", "coordinate", "list", "grid"}
@@ -138,7 +139,7 @@ def dispatch(config, context):
     """Import and run the selected mode handler (it writes all outputs)."""
 
     if config.mode not in VALID_MODES:
-        raise ValueError(
+        raise TupaError(
             f">>> ERROR: Mode {config.mode!r} is not supported. "
             f"Valid modes: {sorted(VALID_MODES)}\n"
         )
@@ -161,7 +162,12 @@ def pymol_plugin_path():
 
 
 def main(argv=None):
-    """Entry point of the ``tupa2`` command (also ``python -m tupa2``)."""
+    """Entry point of the ``tupa2`` command (also ``python -m tupa2``).
+
+    Errors in the user's input (TupaError) are printed without a Python
+    traceback, and the command exits with status 1. ``--dev`` shows the
+    traceback. Any other exception is a bug and keeps its traceback.
+    """
     # Consoles whose encoding lacks a character TUPÃ2 prints (Ã, —, ...)
     # show "?" instead of stopping the run with UnicodeEncodeError.
     for stream in (sys.stdout, sys.stderr):
@@ -170,6 +176,19 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
 
+    args = sys.argv[1:] if argv is None else argv
+    try:
+        _run(argv)
+    except TupaError as exc:
+        if "--dev" in args:
+            raise
+        sys.stdout.flush()
+        print("\n" + str(exc).strip("\n") + "\n", file=sys.stderr)
+        sys.exit(1)
+
+
+def _run(argv):
+    """Everything main() does; TupaError propagates to main()."""
     ap = build_parser()
     cmd = ap.parse_args(argv)
 
@@ -207,17 +226,17 @@ def main(argv=None):
     traj_file = cmd.traj
     outdir = cmd.outdir
     if not cmd.config:
-        raise ValueError(
+        raise TupaError(
             ">>> ERROR: no configuration file given. Use -config <file>, or "
             "create one with -template <file>.\n"
         )
     if not (top_file and traj_file):
-        raise ValueError(
+        raise TupaError(
             ">>> ERROR: both -top (topology with charges) and -traj "
             "(trajectory) are required.\n"
         )
     if cmd.ncpus is not None and cmd.ncpus < 1:
-        raise ValueError(f">>> ERROR: -ncpus must be at least 1 (got {cmd.ncpus}).\n")
+        raise TupaError(f">>> ERROR: -ncpus must be at least 1 (got {cmd.ncpus}).\n")
     configinput = os.path.abspath(cmd.config)
     dumptime = cmd.dumptime if cmd.dumptime else []
 
@@ -231,23 +250,24 @@ def main(argv=None):
     # Build the MDA Universe
     print("\n########################################################")
     if not (top_file and traj_file):
-        raise ValueError(
+        raise TupaError(
             ">>> ERROR: Topology or Trajectory not found. "
             "Please check the file paths.\n"
         )
     try:
         u = mda.Universe(top_file, traj_file)
-    except Exception:
-        raise ValueError(
+    except Exception as exc:
+        raise TupaError(
             ">>> ERROR: Topology or Trajectory could not be loaded by MDAnalysis. "
             "You are literally speaking the wrong language.\n"
-        )
+            f"    MDAnalysis: {exc}\n"
+        ) from exc
 
     # The field is computed from atomic partial charges
     try:
         u.atoms.charges
     except (AttributeError, mda.exceptions.NoDataError):
-        raise ValueError(
+        raise TupaError(
             f">>> ERROR: the topology file ({top_file}) has no atomic "
             "partial charges, which is required by TUPÃ2. "
             "Use a topology that stores them (e.g. .psf, .tpr, .prmtop).\n"
@@ -264,20 +284,13 @@ def main(argv=None):
 
     ###############################################################################
     # Sanity checks for selections
-    try:
-        env_raw_selection = u.select_atoms(config.sele_elecfield)
-        if not env_raw_selection:
-            raise ValueError(
-                ">>> ERROR: ENVIRONMENT selection (from sele_environment) is empty. "
-                "You may want to revisit our FAQ...\n"
-            )
-    except ValueError:
-        raise
-    except Exception:
-        raise ValueError(
-            ">>> ERROR: ENVIRONMENT selection (from sele_environment) "
-            "cannot be parsed by MDanalysis. You are literally speaking the wrong language.\n"
-        )
+    env_raw_selection = select_or_explain(u, config.sele_elecfield,
+                                          "ENVIRONMENT", "sele_environment")
+    if config.include_solvent:
+        # Used every frame (around the probe); check it once here, so a typo
+        # or a selection matching no solvent is reported before the run
+        select_or_explain(u, config.solvent_selection,
+                          "SOLVENT", "solvent_selection")
 
     if not np.any(env_raw_selection.charges):
         print(

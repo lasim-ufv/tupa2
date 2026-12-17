@@ -22,6 +22,8 @@ from configparser import ConfigParser, NoOptionError, NoSectionError
 
 import numpy as np
 
+from tupa2.lib.errors import TupaError
+
 
 _ALLOWED_SECTIONS = frozenset({
     "Environment Selection",
@@ -130,13 +132,13 @@ class Configuration:
     def parse_config(self):
         """Load and validate the configuration file."""
         if not self.configinput:
-            raise ValueError(
+            raise TupaError(
                 ">>> Configuration file is a necessary input. "
                 "Use -template to generate one.\n>>> Exiting...\n"
             )
 
         if not os.path.isfile(self.configinput):
-            raise ValueError(
+            raise TupaError(
                 f">>> Configuration file not found: {self.configinput}\n"
             )
 
@@ -144,7 +146,7 @@ class Configuration:
 
         for section in self.config.sections():
             if section not in _ALLOWED_SECTIONS:
-                raise ValueError(
+                raise TupaError(
                     f">>> ERROR: Unknown section ('{section}') in "
                     "configuration file!\n"
                 )
@@ -162,7 +164,7 @@ class Configuration:
                 "Environment Selection", "sele_environment"
             )
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 "\n>>> ERROR: sele_environment must be defined with a "
                 "valid MDAnalysis selection!\n"
             ) from None
@@ -175,10 +177,10 @@ class Configuration:
                 "Probe Selection", "mode"
             ).strip('"').lower()
         except _MISSING:
-            raise ValueError(_MODE_ERROR) from None
+            raise TupaError(_MODE_ERROR) from None
 
         if self.mode not in _VALID_MODES:
-            raise ValueError(_MODE_ERROR)
+            raise TupaError(_MODE_ERROR)
 
         if self.mode == "atom":
             self._parse_atom_selection()
@@ -204,7 +206,7 @@ class Configuration:
         try:
             value = self.config.get("Probe Selection", "selatom")
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'ATOM' mode, selatom must be defined!\n"
             ) from None
         self.selatom = value.strip('"')
@@ -214,7 +216,7 @@ class Configuration:
             bond1 = self.config.get("Probe Selection", "selbond1")
             bond2 = self.config.get("Probe Selection", "selbond2")
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'BOND' mode, both selbond1 and selbond2 "
                 "must be defined!\n"
             ) from None
@@ -225,7 +227,7 @@ class Configuration:
         try:
             raw = self.config.get("Probe Selection", "probecoordinate")
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'COORDINATE' mode, a set of coordinates "
                 "[X,Y,Z] must be provided!\n"
             ) from None
@@ -234,12 +236,12 @@ class Configuration:
                 [float(item) for item in raw.strip("[]").split(",")]
             )
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'COORDINATE' mode, probecoordinate must be "
                 "a set of three coordinates [X,Y,Z]!\n"
             ) from None
         if self.probecoordinate.shape != (3,):
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: probecoordinate must contain exactly three "
                 "values [X,Y,Z]!\n"
             )
@@ -250,7 +252,7 @@ class Configuration:
                 "Probe Selection", "file_of_coordinates"
             )
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'LIST' mode, 'file_of_coordinates' must "
                 "be defined!\n"
             ) from None
@@ -264,7 +266,7 @@ class Configuration:
             description="grid extents [sx, sy, sz]",
         )
         if any(s <= 0 for s in self.grid_size):
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: grid_size values must be positive!\n"
             )
 
@@ -279,16 +281,16 @@ class Configuration:
                 "Probe Selection", "grid_resolution"
             )
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: in 'GRID' mode, grid_resolution must be "
                 "defined!\n"
             ) from None
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: grid_resolution must be a number!\n"
             ) from None
         if self.grid_resolution <= 0:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: grid_resolution must be positive!\n"
             )
 
@@ -301,7 +303,7 @@ class Configuration:
         try:
             raw = self.config.get("Probe Selection", option)
         except _MISSING:
-            raise ValueError(
+            raise TupaError(
                 f">>> ERROR: in '{mode}' mode, {description} must be "
                 "defined!\n"
             ) from None
@@ -310,12 +312,12 @@ class Configuration:
                 float(item) for item in raw.strip("[]").split(",")
             ]
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 f">>> ERROR: {option} must be a set of three numbers "
                 f"{description.split('[')[-1]}!\n"
             ) from None
         if len(values) != 3:
-            raise ValueError(
+            raise TupaError(
                 f">>> ERROR: {option} must contain exactly three "
                 f"values {description.split('[')[-1]}!\n"
             )
@@ -327,7 +329,7 @@ class Configuration:
                 "Probe Selection", "remove_self", fallback=False
             )
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: 'remove_self' must be a boolean!\n"
             ) from None
 
@@ -346,7 +348,7 @@ class Configuration:
             )
             self.remove_cutoff = 1.0
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: 'remove_cutoff' must be a number!\n"
             ) from None
 
@@ -367,7 +369,7 @@ class Configuration:
         try:
             value = self.config.get("Solvent", "solvent_selection")
         except (NoSectionError, NoOptionError):
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: solvent_selection must be a valid MDAnalysis "
                 "selection!\n"
             ) from None
@@ -378,7 +380,7 @@ class Configuration:
                 "Solvent", "solvent_cutoff"
             )
         except (NoSectionError, NoOptionError, ValueError):
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: solvent_cutoff must be a number!\n"
             ) from None
 
@@ -387,12 +389,12 @@ class Configuration:
         try:
             dt = self.config.getfloat("Time", "dt", fallback=1.0)
         except ValueError:
-            raise ValueError(
+            raise TupaError(
                 ">>> ERROR: 'dt' must be a number (time between frames, "
                 "in ps)!\n"
             ) from None
         if not np.isfinite(dt) or dt <= 0:
-            raise ValueError(
+            raise TupaError(
                 f">>> ERROR: 'dt' must be larger than zero (got {dt})!\n"
             )
         self.dt = int(dt) if float(dt).is_integer() else dt
@@ -419,12 +421,12 @@ class Configuration:
                 float(item) for item in value.strip("][").split(",")
             ]
         except (_MISSING + (ValueError,)):
-            raise ValueError(
-                "To redefine the box, boxdimensions must be provided!"
+            raise TupaError(
+                ">>> ERROR: to redefine the box, boxdimensions must be provided!\n"
             ) from None
 
         if len(self.boxdimensions) != 6:
-            raise ValueError(
-                "boxdimensions should contain "
-                "[a, b, c, alpha, beta, gamma]!"
+            raise TupaError(
+                ">>> ERROR: boxdimensions should contain "
+                "[a, b, c, alpha, beta, gamma]!\n"
             )
