@@ -140,10 +140,8 @@ def run(context):
     print("\n>>> Calculating Electric Field (BOND mode):")
     n_zero_field = 0  # frames where the total field is exactly zero
 
-    for frame_idx, ts in enumerate(
-        profiler.iterate(
-            frame_progress(frames, context.verbose, "BOND mode"), "read"
-        )
+    for ts in profiler.iterate(
+        frame_progress(frames, context.verbose, "BOND mode"), "read"
     ):
         #####################################
         # Probe position (midpoint of the bond) and environment update.
@@ -160,9 +158,7 @@ def run(context):
 
         if context.verbose:
             print(
-                "Time (ps) = {0:<12} -> (Probe position: {1})".format(
-                    time, refposition
-                )
+                f"Time (ps) = {time:<12} -> (Probe position: {refposition})"
             )
 
         #####################################

@@ -12,10 +12,10 @@ import sys
 
 import pytest
 
+from tupa2.lib.config_parser import Configuration
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
-
-from tupa2.lib.config_parser import Configuration
 
 
 def write_template(tmp_path):

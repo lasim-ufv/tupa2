@@ -16,10 +16,10 @@ import sys
 import numpy as np
 import pytest
 
+from tupa2.engines import math_numba, math_numpy
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
-
-from tupa2.engines import math_numba, math_numpy
 
 needs_numba = pytest.mark.skipif(not math_numba.AVAILABLE,
                                  reason="numba not installed")

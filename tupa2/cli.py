@@ -9,21 +9,12 @@ import warnings
 import random
 from dataclasses import dataclass, field
 from time import perf_counter
-from typing import Any, List
+from typing import Any
 
 import MDAnalysis as mda
 from MDAnalysis.transformations import set_dimensions
 import numpy as np
 
-# Suppress warning regarding lack of PDB data
-warnings.filterwarnings("ignore", message="Found no information for attr:")
-warnings.filterwarnings("ignore", message="Found missing chainIDs")
-# Suppress all DeprecationWarning messages
-warnings.filterwarnings("ignore", category=DeprecationWarning)
-np.set_printoptions(formatter={"float": "{: 0.4f}".format})
-
-#####################################
-# import methods and functions
 from tupa2 import __version__
 from tupa2.lib import tupa_help
 from tupa2.lib import format
@@ -34,7 +25,14 @@ from tupa2.lib.utils import (
 )
 from tupa2.lib.config_parser import Configuration
 from tupa2.lib.errors import TupaError
-#####################################
+
+# Suppress warning regarding lack of PDB data
+warnings.filterwarnings("ignore", message="Found no information for attr:")
+warnings.filterwarnings("ignore", message="Found missing chainIDs")
+# Suppress all DeprecationWarning messages
+warnings.filterwarnings("ignore", category=DeprecationWarning)
+np.set_printoptions(formatter={"float": "{: 0.4f}".format})
+
 
 VALID_MODES = {"atom", "bond", "coordinate", "list", "grid"}
 
@@ -57,7 +55,7 @@ class TupaContext:
     env_raw_selection: Any
     probe_selection: Any
     outdir: str
-    dumptime: List[float]
+    dumptime: list[float]
     frames: Any                  # trajectory slice selected by -begin / -end / -skip
     profiler: Any = field(default_factory=Profiler)  # --dev: stage timings
     verbose: bool = False        # -verbose: one line per frame, every warning
@@ -263,7 +261,8 @@ def _run(argv):
             f"    MDAnalysis: {exc}\n"
         ) from exc
 
-    # The field is computed from atomic partial charges
+    # The field is computed from atomic partial charges: reading them
+    # raises an error if the topology has none
     try:
         u.atoms.charges
     except (AttributeError, mda.exceptions.NoDataError):
@@ -354,7 +353,7 @@ def _run(argv):
     runtime = perf_counter() - t_init_start
     profiler.report(runtime, logfile=os.path.join(outdir, "run_info.log"))
     print("\n>>> Calculation complete!")
-    print(">>> Runtime: {} sec".format(round(runtime, 2)))
+    print(f">>> Runtime: {round(runtime, 2)} sec")
 
     # My gift to you: a random Brazilian literature quote
     if QUOTES:

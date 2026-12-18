@@ -108,10 +108,8 @@ def run(context):
     # Loop over the trajectory
     print("\n>>> Calculating Electric Field (LIST mode):")
 
-    for frame_idx, ts in enumerate(
-        profiler.iterate(
-            frame_progress(frames, context.verbose, "LIST mode"), "read"
-        )
+    for ts in profiler.iterate(
+        frame_progress(frames, context.verbose, "LIST mode"), "read"
     ):
         #####################################
         # Probe position varies per frame, taken from the configured
@@ -128,9 +126,7 @@ def run(context):
 
         if context.verbose:
             print(
-                "Time (ps) = {0:<12} -> (Probe position: {1})".format(
-                    time, refposition
-                )
+                f"Time (ps) = {time:<12} -> (Probe position: {refposition})"
             )
 
         #####################################
