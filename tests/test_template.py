@@ -12,17 +12,21 @@ import sys
 
 import pytest
 
+import tupa2
 from tupa2.lib.config_parser import Configuration
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 
 
-def write_template(tmp_path):
+@pytest.fixture(scope="module")
+def template(tmp_path_factory):
+    """The text written by -template (run once for the whole module)."""
+    folder = tmp_path_factory.mktemp("template")
     proc = subprocess.run([sys.executable, "-m", "tupa2", "-template", "t.conf"],
-                          cwd=tmp_path, capture_output=True, text=True)
+                          cwd=folder, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    return (tmp_path / "t.conf").read_text()
+    return (folder / "t.conf").read_text()
 
 
 def set_key(text, key, value):
@@ -32,8 +36,8 @@ def set_key(text, key, value):
 
 
 @pytest.mark.parametrize("mode", ["ATOM", "BOND", "COORDINATE", "LIST", "GRID"])
-def test_template_parses_in_every_mode(mode, tmp_path):
-    text = set_key(write_template(tmp_path), "mode", mode)
+def test_template_parses_in_every_mode(mode, template, tmp_path):
+    text = set_key(template, "mode", mode)
     path = tmp_path / "c.conf"
     path.write_text(text)
     config = Configuration(str(path))
@@ -41,9 +45,8 @@ def test_template_parses_in_every_mode(mode, tmp_path):
     assert config.dt == 10 and config.include_solvent is False
 
 
-def test_template_runs_after_editing_selections(tmp_path):
-    text = write_template(tmp_path)
-    text = set_key(text, "sele_environment", "segid ENV")
+def test_template_runs_after_editing_selections(template, tmp_path):
+    text = set_key(template, "sele_environment", "segid ENV")
     text = set_key(text, "mode", "BOND")
     text = set_key(text, "selbond1", "segid PRB and name C")
     text = set_key(text, "selbond2", "segid PRB and name O")
@@ -62,5 +65,6 @@ def test_help_runs():
     proc = subprocess.run([sys.executable, "-m", "tupa2", "-h"],
                           capture_output=True, text=True)
     assert proc.returncode == 0
-    for word in ("-begin", "-end", "-skip", "GRID", "grid_resolution"):
+    for word in ("-begin", "-end", "-skip", "GRID", "grid_resolution",
+                 tupa2.__version__):                       # banner shows the version
         assert word in proc.stdout

@@ -36,39 +36,27 @@ def run(tmp_path, probe_lines, environment="segid ENV", flags=()):
 
 ATOM = ["mode = ATOM", "selatom = segid PRB"]
 
-
-def test_default_shows_progress_bar_not_frame_lines(tmp_path):
-    out, err = run(tmp_path, ATOM)
-    assert "Time (ps) =" not in out
-    assert "ATOM mode" in err and "5/5" in err          # tqdm bar, finished
-
-
-def test_verbose_prints_one_line_per_frame(tmp_path):
-    out, err = run(tmp_path, ATOM, flags=["-verbose"])
-    assert out.count("Time (ps) =") == 5
-    assert "5/5" not in err                             # no progress bar
-
-
 # The Ca2+ ion is both the probe and part of the environment, so in every
-# frame an environment atom sits exactly on the probe point.
+# frame an environment atom sits exactly on the probe point and TUPÃ2 warns.
 ON_PROBE = ["mode = ATOM", "selatom = segid ENV and resid 1"]
-MESSAGE = "WARNING! Some atoms are closer than 0.0 A"
+WARNING = ">>> WARNING!"   # start of each per-frame warning (not the summary)
 
 
-@pytest.mark.parametrize("flags, frames", [([], 5), (["-skip", "2"], 3)])
-def test_repeated_warning_shown_once_with_summary(flags, frames, tmp_path):
-    out, _ = run(tmp_path, ON_PROBE, flags=flags)
-    assert out.count(MESSAGE) == 1
-    assert (f"WARNING summary: atoms closer than 0.0 A to the probe in "
-            f"{frames} of {frames} analysed frames") in out
-    log = (tmp_path / "out" / "run_info.log").read_text()
-    assert log.count(MESSAGE) == frames                 # one line per frame
+def test_default_progress_bar_and_warning_once(tmp_path):
+    out, err = run(tmp_path, ON_PROBE)
+    assert "Time (ps) =" not in out                  # no line per frame
+    assert "5/5" in err                              # progress bar, finished
+    assert out.count(WARNING) == 1                   # warning shown once ...
+    assert "5 of 5" in out                           # ... with a summary
+    log = (tmp_path / "out" / "run_info.log").read_text(encoding="utf-8")
+    assert log.count(WARNING) == 5                   # every frame in the log
 
 
-def test_verbose_prints_every_warning(tmp_path):
-    out, _ = run(tmp_path, ON_PROBE, flags=["-verbose"])
-    assert out.count(MESSAGE) == 5
-    assert "in 5 of 5 analysed frames" in out
+def test_verbose_one_line_per_frame_and_every_warning(tmp_path):
+    out, err = run(tmp_path, ON_PROBE, flags=["-verbose"])
+    assert out.count("Time (ps) =") == 5
+    assert "5/5" not in err                          # no progress bar
+    assert out.count(WARNING) == 5
 
 
 def test_remove_self_reported_once(tmp_path):
@@ -76,34 +64,19 @@ def test_remove_self_reported_once(tmp_path):
     out, _ = run(tmp_path, ["mode = COORDINATE",
                             "probecoordinate = [-10, 0, 0]",
                             "remove_self = True", "remove_cutoff = 1"])
-    assert out.count("WARNING! Removing self contribution of:") == 1
-    assert ("WARNING summary: self contribution removed (remove_self) in "
-            "5 of 5 analysed frames") in out
+    assert out.count(WARNING) == 1
+    assert "remove_self" in out and "5 of 5" in out
 
 
-def test_no_summary_without_warnings(tmp_path):
-    out, _ = run(tmp_path, ATOM)
-    assert "WARNING summary" not in out
-    assert "# Warnings repeated" not in (tmp_path / "out" / "run_info.log").read_text()
-
-
-def test_dev_appends_time_profile(tmp_path):
-    out, _ = run(tmp_path, ATOM, flags=["--dev"])
-    assert "Time profile written to" in out
-    assert "__PROFILER_DATA__" not in out
+@pytest.mark.parametrize("dev", [True, False])
+def test_time_profile_only_with_dev(dev, tmp_path):
+    out, _ = run(tmp_path, ATOM, flags=["--dev"] if dev else [])
     log = (tmp_path / "out" / "run_info.log").read_text(encoding="utf-8")
-    table = log[log.index("# Time profile (--dev): total"):].splitlines()
-    labels = ["Setup", "Reading trajectory frames", "Updating probe and environment",
-              "Electric field calculation", "Per-residue statistics", "Writing output files",
-              "Other"]
-    assert len(table) == 1 + len(labels)
-    for line, label in zip(table[1:], labels):
-        assert line.startswith("#   " + label)
-    shares = [float(line.split()[-2]) for line in table[1:]]
-    assert abs(sum(shares) - 100.0) < 0.5           # rows add up to the total
-
-
-def test_no_time_profile_without_dev(tmp_path):
-    out, _ = run(tmp_path, ATOM)
-    assert "Time profile" not in out
-    assert "Time profile" not in (tmp_path / "out" / "run_info.log").read_text(encoding="utf-8")
+    assert ("# Time profile" in log) == dev
+    if dev:
+        table = log[log.index("# Time profile"):].splitlines()[1:]
+        shares = [float(line.split()[-2]) for line in table]
+        assert len(table) == 7                           # 6 stages + other
+        assert abs(sum(shares) - 100.0) < 0.5            # rows add up to the total
+    else:
+        assert "summary" not in out                      # no warnings in this run

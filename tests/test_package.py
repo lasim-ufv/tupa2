@@ -11,8 +11,6 @@ import shutil
 import subprocess
 import sys
 
-import pytest
-
 import tupa2
 
 
@@ -28,11 +26,10 @@ def test_version():
                         tupa2.__version__)
     assert run("-version").strip() == f"TUPÃ2 {tupa2.__version__}"
     assert run("--version").strip() == f"TUPÃ2 {tupa2.__version__}"
-
-
-def test_banner_shows_version(tmp_path):
-    out = run("-h", cwd=tmp_path)
-    assert f"version {tupa2.__version__} - LaSIM / UFV" in out
+    # the `tupa2` command created by pip/conda (next to this Python), if any
+    exe = shutil.which("tupa2", path=os.path.dirname(sys.executable)) or shutil.which("tupa2")
+    if exe:
+        assert run("-version", command=(exe,)).strip() == f"TUPÃ2 {tupa2.__version__}"
 
 
 def test_pymol_prints_plugin_path(tmp_path):
@@ -49,10 +46,3 @@ def test_pymol_prints_plugin_path(tmp_path):
     for command in ("efield_point", "efield_bond", "draw_bond_axis", "help_tupa"):
         assert f'cmd.extend("{command}"' in source or f"cmd.extend('{command}'" in source
 
-
-def test_console_script(tmp_path):
-    """The `tupa2` command created by pip/conda (next to this Python)."""
-    exe = shutil.which("tupa2", path=os.path.dirname(sys.executable)) or shutil.which("tupa2")
-    if exe is None:
-        pytest.skip("tupa2 command not on PATH (package not installed with pip/conda)")
-    assert run("-version", command=(exe,), cwd=tmp_path).strip() == f"TUPÃ2 {tupa2.__version__}"

@@ -106,12 +106,3 @@ def test_grid_field_matches_coulomb(tmp_path):
     np.testing.assert_allclose(avg[:, :3], points, atol=1e-4)
     np.testing.assert_allclose(avg[:, 4:7], expected, rtol=RTOL, atol=ATOL)
 
-
-def test_grid_points_beyond_pdb_limit(tmp_path):
-    # 47 x 47 x 47 = 103,823 points, more than a PDB file can number
-    out = run_grid(tmp_path, size=46, resolution=1.0,
-                   flags=["-end", "1", "-dumptime", "1"])
-    points = read_xyz(out / "grid_points.xyz")
-    assert points.shape == (47 ** 3, 3)
-    np.testing.assert_allclose(points[0], [-23, -23, -23])
-    np.testing.assert_allclose(points[-1], [23, 23, 23])

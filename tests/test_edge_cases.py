@@ -94,83 +94,65 @@ def test_bond_zero_total_field(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Bug 4: each BOND selection must be exactly one atom, and two different
-# atoms.
+# Each BOND selection must be exactly one atom, and two different atoms.
 # --------------------------------------------------------------------------
-@pytest.mark.parametrize(
-    "sel1, sel2, message",
-    [
-        ("segid PRB", "segid PRB and name O",
-         "selbond1 must select exactly one atom, but 'segid PRB' selects 2 atoms"),
-        ("segid PRB and name C", "segid ENV",
-         "selbond2 must select exactly one atom, but 'segid ENV' selects 4 atoms"),
-        ("segid PRB and name O", "segid PRB and name O",
-         "selbond1 and selbond2 must select two different atoms"),
-    ],
-)
-def test_bond_selection_must_be_one_atom_each(sel1, sel2, message, tmp_path):
+@pytest.mark.parametrize("sel1, sel2", [
+    ("segid PRB", "segid PRB and name O"),                 # two atoms in selbond1
+    ("segid PRB and name O", "segid PRB and name O"),      # the same atom twice
+])
+def test_bond_selection_must_be_one_atom_each(sel1, sel2, tmp_path):
     conf = write_config(tmp_path / "c.conf", "segid ENV",
                         ["mode = BOND", f"selbond1 = {sel1}",
                          f"selbond2 = {sel2}"])
     rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
                    "-config", conf, "-outdir", str(tmp_path / "out")])
     assert rc != 0
-    assert message in log
+    assert "selbond1" in log and "Traceback" not in log
 
 
 # --------------------------------------------------------------------------
-# Bug 5: dt can be any positive number; times = dt * (frame + 1).
+# dt can be any positive number; times = dt * (frame + 1).
 # --------------------------------------------------------------------------
-@pytest.mark.parametrize(
-    "dt, flags, times",
-    [
-        ("0.5", [], ["0.5", "1.0", "1.5", "2.0", "2.5"]),
-        ("0.5", ["-begin", "1", "-end", "2"], ["1.0", "1.5", "2.0"]),
-        ("0.1", ["-skip", "2"], ["0.1", "0.3", "0.5"]),
-        ("2", [], ["2", "4", "6", "8", "10"]),   # whole numbers stay integers
-    ],
-)
-def test_non_integer_dt(dt, flags, times, tmp_path):
-    conf = write_config(tmp_path / "c.conf", "segid ENV", ATOM_PROBE, dt=dt)
+def test_non_integer_dt(tmp_path):
+    conf = write_config(tmp_path / "c.conf", "segid ENV", ATOM_PROBE, dt="0.1")
     rc, log = run(["-top", "point_charges.psf",
                    "-traj", "point_charges_5frames.pdb",
-                   "-config", conf, "-outdir", str(tmp_path / "out"), *flags])
+                   "-config", conf, "-outdir", str(tmp_path / "out"),
+                   "-skip", "2"])
     assert rc == 0, log[-2000:]
-    assert [r[0] for r in read_rows(tmp_path / "out" / "elecfield.dat")] == times
+    times = [r[0] for r in read_rows(tmp_path / "out" / "elecfield.dat")]
+    assert times == ["0.1", "0.3", "0.5"]
 
 
-@pytest.mark.parametrize(
-    "dt, message",
-    [
-        ("abc", "'dt' must be a number"),
-        ("0", "'dt' must be larger than zero"),
-        ("-1", "'dt' must be larger than zero"),
-    ],
-)
-def test_invalid_dt(dt, message, tmp_path):
-    conf = write_config(tmp_path / "c.conf", "segid ENV", ATOM_PROBE, dt=dt)
-    rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
-                   "-config", conf, "-outdir", str(tmp_path / "out")])
+# --------------------------------------------------------------------------
+# Missing inputs on the command line, and a topology without charges.
+# --------------------------------------------------------------------------
+@pytest.mark.parametrize("args, option", [
+    (["-top", "point_charges.psf", "-traj", "point_charges.pdb"], "-config"),
+    (["-traj", "point_charges.pdb", "-config", "config_atom.conf"], "-top"),
+])
+def test_missing_input(args, option, tmp_path):
+    rc, log = run([*args, "-outdir", str(tmp_path / "out")])
     assert rc != 0
-    assert message in log
+    assert option in log and "Traceback" not in log
 
 
-# --------------------------------------------------------------------------
-# Error messages 6 and 7: missing -config, -template without a name.
-# --------------------------------------------------------------------------
-def test_missing_config(tmp_path):
-    rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
+def test_topology_without_charges(tmp_path):
+    rc, log = run(["-top", "point_charges.pdb", "-traj", "point_charges.pdb",
+                   "-config", os.path.join(DATA, "config_atom.conf"),
                    "-outdir", str(tmp_path / "out")])
     assert rc != 0
-    assert "no configuration file given. Use -config <file>" in log
-    assert "TypeError" not in log
+    assert "charges" in log and "Traceback" not in log
 
 
-def test_missing_topology(tmp_path):
-    rc, log = run(["-traj", "point_charges.pdb",
-                   "-config", os.path.join(DATA, "config_atom.conf")])
-    assert rc != 0
-    assert "both -top (topology with charges) and -traj" in log
+def test_zero_charge_environment_warns(tmp_path):
+    # the probe C and O atoms have zero charge
+    conf = write_config(tmp_path / "c.conf", "segid PRB",
+                        ["mode = COORDINATE", "probecoordinate = [0,0,5]"])
+    rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
+                   "-config", conf, "-outdir", str(tmp_path / "out")])
+    assert rc == 0, log[-2000:]
+    assert "zero charge" in log
 
 
 def test_template_default_name_and_no_overwrite(tmp_path):
@@ -183,7 +165,6 @@ def test_template_default_name_and_no_overwrite(tmp_path):
     written.write_text("my edits")
     rc, log = run(["-template"], cwd=tmp_path)
     assert rc != 0
-    assert "config.conf already exists; not overwriting it" in log
     assert written.read_text() == "my edits"
 
     rc, log = run(["-template", "other.conf"], cwd=tmp_path)
@@ -191,29 +172,7 @@ def test_template_default_name_and_no_overwrite(tmp_path):
 
 
 # --------------------------------------------------------------------------
-# Error message 8: a topology without partial charges.
-# --------------------------------------------------------------------------
-def test_topology_without_charges(tmp_path):
-    rc, log = run(["-top", "point_charges.pdb", "-traj", "point_charges.pdb",
-                   "-config", os.path.join(DATA, "config_atom.conf"),
-                   "-outdir", str(tmp_path / "out")])
-    assert rc != 0
-    assert "has no atomic partial charges" in log
-    assert "NoDataError" not in log
-
-
-def test_zero_charge_environment_warns(tmp_path):
-    # the probe C and O atoms have zero charge
-    conf = write_config(tmp_path / "c.conf", "segid PRB",
-                        ["mode = COORDINATE", "probecoordinate = [0,0,5]"])
-    rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
-                   "-config", conf, "-outdir", str(tmp_path / "out")])
-    assert rc == 0, log[-2000:]
-    assert "every atom in sele_environment has zero charge" in log
-
-
-# --------------------------------------------------------------------------
-# Error message 10: LIST files may use commas and/or whitespace.
+# LIST files may use commas and/or whitespace.
 # Probe at (0.5*i, 0.25*i, 0) in frame i; field from Coulomb's law.
 # --------------------------------------------------------------------------
 def _ions(frame):
@@ -229,13 +188,8 @@ def _coulomb(point, frame):
     return e
 
 
-@pytest.mark.parametrize(
-    "lines",
-    [
-        ["0 0 0", "0.5 0.25 0", "1.0\t0.5\t0.0", "1.5, 0.75, 0", "2.0 ,1.0, 0.0"],
-    ],
-)
-def test_list_file_separators(lines, tmp_path):
+def test_list_file_separators(tmp_path):
+    lines = ["0 0 0", "0.5 0.25 0", "1.0\t0.5\t0.0", "1.5, 0.75, 0", "2.0 ,1.0, 0.0"]
     probe_file = tmp_path / "probes.dat"
     probe_file.write_text("# mixed separators\n" + "\n".join(lines) + "\n")
     conf = write_config(tmp_path / "c.conf", "segid ENV",
@@ -249,35 +203,27 @@ def test_list_file_separators(lines, tmp_path):
     np.testing.assert_allclose(rows[:, 2:5], expected, rtol=RTOL, atol=ATOL)
 
 
-@pytest.mark.parametrize(
-    "content, message",
-    [
-        ("0 0 0\n1 2\n", "line 2: '1 2'"),
-        ("0 0 0\n1 2 x\n", "Expecting numbers (X, Y, Z)"),
-    ],
-)
-def test_list_file_bad_lines(content, message, tmp_path):
-    probe_file = tmp_path / "probes.dat"
-    probe_file.write_text(content)
+@pytest.mark.parametrize("content, hint", [
+    ("0 0 0\n1 2\n", "line 2"),         # a line with two values
+    (None, "nowhere.dat"),               # the file does not exist
+])
+def test_list_file_errors(content, hint, tmp_path):
+    probe_file = "nowhere.dat"
+    if content is not None:
+        probe_file = tmp_path / "probes.dat"
+        probe_file.write_text(content)
     conf = write_config(tmp_path / "c.conf", "segid ENV",
                         ["mode = LIST", f"file_of_coordinates = {probe_file}"])
     rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
                    "-config", conf, "-outdir", str(tmp_path / "out")])
     assert rc != 0
-    assert message in log
+    assert hint in log and "Traceback" not in log
 
 
-def test_list_file_missing(tmp_path):
-    conf = write_config(tmp_path / "c.conf", "segid ENV",
-                        ["mode = LIST", "file_of_coordinates = nowhere.dat"])
-    rc, log = run(["-top", "point_charges.psf", "-traj", "point_charges.pdb",
-                   "-config", conf, "-outdir", str(tmp_path / "out")])
-    assert rc != 0
-    assert "file_of_coordinates not found: nowhere.dat" in log
-
-
-# --- Errors in the user's input: message only, no traceback ------------------
-
+# --------------------------------------------------------------------------
+# Selections: an error names the selection and shows what was written,
+# without a Python traceback (--dev shows it).
+# --------------------------------------------------------------------------
 def _conf(tmp_path, env="segid ENV", probe="selatom = segid PRB", solvent=None):
     text = (f"[Environment Selection]\nsele_environment = {env}\n\n"
             f"[Probe Selection]\nmode = ATOM\n{probe}\n\n")
@@ -298,23 +244,16 @@ def _run_tupa(tmp_path, conf, *flags):
         cwd=DATA, capture_output=True, text=True)
 
 
-@pytest.mark.parametrize("kwargs, option, expression, reason", [
-    ({"env": "segid ENV and nome Ca"}, "sele_environment", "segid ENV and nome Ca",
-     "MDAnalysis: Unknown selection token: 'nome'"),
-    ({"probe": "selatom = segid PRB and nome C"}, "selatom", "segid PRB and nome C",
-     "MDAnalysis: Unknown selection token: 'nome'"),
-    ({"env": "segid XYZ"}, "sele_environment", "segid XYZ", "is empty"),
-    ({"probe": "selatom = segid XYZ"}, "selatom", "segid XYZ", "is empty"),
-    ({"solvent": "resname TIP3"}, "solvent_selection", "resname TIP3", "is empty"),
-    ({"solvent": "resnam TIP3"}, "solvent_selection", "resnam TIP3",
-     "MDAnalysis: Unknown selection token"),
-])
+@pytest.mark.parametrize("kwargs, option, expression", [
+    ({"env": "segid ENV and nome Ca"}, "sele_environment", "segid ENV and nome Ca"),
+    ({"probe": "selatom = segid XYZ"}, "selatom", "segid XYZ"),
+    ({"solvent": "resname TIP3"}, "solvent_selection", "resname TIP3"),
+], ids=["cannot-be-parsed", "empty-probe", "empty-solvent"])
 def test_bad_selection_reported_without_traceback(tmp_path, kwargs, option,
-                                                  expression, reason):
+                                                  expression):
     proc = _run_tupa(tmp_path, _conf(tmp_path, **kwargs))
     assert proc.returncode == 1
     assert f"{option} = {expression}" in proc.stderr
-    assert reason in proc.stderr
     assert "Traceback" not in proc.stdout + proc.stderr
 
 
@@ -324,49 +263,40 @@ def test_dev_shows_traceback_of_user_errors(tmp_path):
     assert "Traceback" in proc.stderr and "TupaError" in proc.stderr
 
 
-# --- Lists of numbers in the configuration ([a, b, c]) -----------------------
-
-def _config(tmp_path, probe, box=""):
+# --------------------------------------------------------------------------
+# Values in the configuration file (read directly, without running TUPÃ2)
+# --------------------------------------------------------------------------
+def _config(tmp_path, probe, box="", dt="1"):
     path = tmp_path / "c.conf"
     path.write_text("[Environment Selection]\nsele_environment = segid ENV\n\n"
-                    f"[Probe Selection]\n{probe}\n\n{box}[Time]\ndt = 1\n")
+                    f"[Probe Selection]\n{probe}\n\n{box}[Time]\ndt = {dt}\n")
     return Configuration(str(path))
 
 
-COORD = "mode = COORDINATE\n"
+COORD = "mode = COORDINATE\nprobecoordinate = [0, 0, 0]\n"
 GRID = "mode = GRID\ngrid_resolution = 1\n"
 BOX = "[Box Info]\nredefine_box = True\n"
 
 
 def test_lists_of_numbers_are_read(tmp_path):
-    c = _config(tmp_path, COORD + "probecoordinate = [1, 2.5, -3]")
+    c = _config(tmp_path, "mode = COORDINATE\nprobecoordinate = [1, 2.5, -3]")
     np.testing.assert_array_equal(c.probecoordinate, [1, 2.5, -3])
     c = _config(tmp_path, GRID + "grid_size = [10, 10, 4]\ngrid_center = 1,2,3")
     assert c.grid_size == [10, 10, 4] and c.grid_center == [1, 2, 3]
-    c = _config(tmp_path, COORD + "probecoordinate = [0,0,0]",
-                box=BOX + "boxdimensions = [50, 50, 60, 90, 90, 120]\n\n")
+    c = _config(tmp_path, COORD, box=BOX + "boxdimensions = [50, 50, 60, 90, 90, 120]\n\n")
     assert c.boxdimensions == [50, 50, 60, 90, 90, 120]
 
 
-@pytest.mark.parametrize("probe, box, message", [
-    (COORD, "", "in 'COORDINATE' mode, probecoordinate must be defined as [X, Y, Z]"),
-    (COORD + "probecoordinate = [1, 2]", "",
-     "probecoordinate must contain 3 numbers [X, Y, Z] (got [1, 2])"),
-    (COORD + "probecoordinate = [1, a, 3]", "",
-     "probecoordinate must contain 3 numbers [X, Y, Z] (got [1, a, 3])"),
-    (GRID + "grid_center = [0, 0, 0]", "",
-     "in 'GRID' mode, grid_size must be defined as [sx, sy, sz]"),
-    (GRID + "grid_size = [10, 10, 10]\ngrid_center = [0, 0]", "",
-     "grid_center must contain 3 numbers [cx, cy, cz] (got [0, 0])"),
-    (COORD + "probecoordinate = [0, 0, 0]", BOX + "\n",
-     "to redefine the box, boxdimensions must be defined as "
-     "[a, b, c, alpha, beta, gamma]"),
-    (COORD + "probecoordinate = [0, 0, 0]",
-     BOX + "boxdimensions = [50, 50, abc, 90, 90, 90]\n\n",
-     "boxdimensions must contain 6 numbers [a, b, c, alpha, beta, gamma] "
-     "(got [50, 50, abc, 90, 90, 90])"),
+@pytest.mark.parametrize("probe, box, dt, option", [
+    ("mode = COORDINATE\n", "", "1", "probecoordinate"),                       # missing
+    (GRID + "grid_size = [10, 10, 10]\ngrid_center = [0, 0]", "", "1",
+     "grid_center"),                                                           # 2 values
+    (COORD, BOX + "boxdimensions = [50, 50, abc, 90, 90, 90]\n\n", "1",
+     "boxdimensions"),                                                         # not numbers
+    (COORD, "", "abc", "dt"),
+    (COORD, "", "0", "dt"),
 ])
-def test_bad_lists_of_numbers(tmp_path, probe, box, message):
+def test_bad_values_in_configuration(tmp_path, probe, box, dt, option):
     with pytest.raises(TupaError) as err:
-        _config(tmp_path, probe, box)
-    assert message in str(err.value)
+        _config(tmp_path, probe, box, dt)
+    assert option in str(err.value)

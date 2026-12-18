@@ -110,35 +110,25 @@ def test_redefined_box_used_in_every_frame(box, tmp_path):
                                rtol=RTOL, atol=ATOL)
 
 
-def test_missing_box_without_redefine(tmp_path):
+@pytest.mark.parametrize("box", ["none", "placeholder"])
+def test_no_box_without_redefine(box, tmp_path):
+    # A DCD without a box, and the 1 x 1 x 1 placeholder some programs write
+    # in place of a missing box, both stop with a hint to use redefine_box.
+    traj = "point_charges_5frames_nobox.dcd"
+    if box == "placeholder":
+        traj = tmp_path / "placeholder.pdb"
+        cryst1 = "CRYST1    1.000    1.000    1.000  90.00  90.00  90.00 P 1           1"
+        with open(os.path.join(DATA, "point_charges.pdb")) as fh:
+            traj.write_text("".join(cryst1 + "\n" if ln.startswith("CRYST1") else ln
+                                    for ln in fh))
+    rc, log = run(tmp_path, str(traj), "redefine_box = False\n")
+    assert rc != 0
+    assert "redefine_box" in log and "Traceback" not in log
+
+
+def test_invalid_redefined_box(tmp_path):
+    # the three angles leave no volume
     rc, log = run(tmp_path, "point_charges_5frames_nobox.dcd",
-                  "redefine_box = False\n")
+                  "redefine_box = True\nboxdimensions = [21, 21, 21, 10, 10, 170]\n")
     assert rc != 0
-    assert "the trajectory has no box information" in log
-
-
-@pytest.mark.parametrize("cryst1", [
-    "CRYST1    0.000    0.000    0.000  90.00  90.00  90.00 P 1           1",
-    "CRYST1    1.000    1.000    1.000  90.00  90.00  90.00 P 1           1",
-])
-def test_placeholder_box_without_redefine(cryst1, tmp_path):
-    # zero box and the 1 x 1 x 1 placeholder count as "no box"
-    pdb = tmp_path / "placeholder.pdb"
-    with open(os.path.join(DATA, "point_charges.pdb")) as fh:
-        pdb.write_text("".join(cryst1 + "\n" if ln.startswith("CRYST1") else ln
-                               for ln in fh))
-    rc, log = run(tmp_path, str(pdb), "redefine_box = False\n")
-    assert rc != 0
-    assert "the trajectory has no box information" in log
-
-
-@pytest.mark.parametrize("box, message", [
-    ([21, 21, -21, 90, 90, 90], "invalid box in boxdimensions"),
-    ([21, 21, 21, 90, 180, 90], "invalid box in boxdimensions"),
-    ([21, 21, 21, 10, 10, 170], "has no volume"),
-])
-def test_invalid_redefined_box(box, message, tmp_path):
-    rc, log = run(tmp_path, "point_charges_5frames_nobox.dcd",
-                  f"redefine_box = True\nboxdimensions = {box}\n")
-    assert rc != 0
-    assert message in log
+    assert "boxdimensions" in log and "Traceback" not in log

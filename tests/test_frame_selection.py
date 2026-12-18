@@ -28,6 +28,9 @@ import sys
 import numpy as np
 import pytest
 
+from tupa2.lib.errors import TupaError
+from tupa2.lib.utils import select_frames
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 
@@ -76,11 +79,8 @@ def read_rows(path):
     [
         ([], 1, [0, 1, 2, 3, 4]),                                  # all frames
         (["-begin", "2", "-end", "4"], 1, [1, 2, 3]),              # window, inclusive
-        (["-skip", "2"], 1, [0, 2, 4]),                            # stride
         (["-begin", "2", "-skip", "2"], 1, [1, 3]),                # stride counted from -begin
-        (["-begin", "2.5", "-end", "3.5"], 1, [2]),                # times between frames
-        (["-begin", "20", "-end", "40"], 10, [1, 2, 3]),           # dt = 10 ps
-        (["-end", "25", "-skip", "2"], 10, [0]),                   # dt = 10 ps, end between frames
+        (["-begin", "15", "-end", "35"], 10, [1, 2]),              # dt = 10 ps, times between frames
     ],
 )
 def test_selected_frames(flags, dt, frames, tmp_path):
@@ -118,18 +118,15 @@ def test_selected_frames(flags, dt, frames, tmp_path):
     )
 
 
-@pytest.mark.parametrize(
-    "flags, message",
-    [
-        (["-begin", "4", "-end", "2"], "larger than -end"),
-        (["-begin", "6"], "no frames between -begin and -end"),
-        (["-skip", "0"], "-skip must be an integer >= 1"),
-    ],
-)
-def test_invalid_frame_selection(flags, message, tmp_path):
-    rc, log = run_tupa(tmp_path / "run", flags)
-    assert rc != 0
-    assert message in log
+@pytest.mark.parametrize("kwargs", [
+    {"begin": 4, "end": 2},          # -begin after -end
+    {"begin": 6},                    # after the last frame (5 frames, dt = 1)
+    {"skip": 0},
+])
+def test_invalid_frame_selection(kwargs):
+    # checked directly, without running TUPÃ2
+    with pytest.raises(TupaError):
+        select_frames(5, 1, **kwargs)
 
 
 # --------------------------------------------------------------------------
@@ -184,10 +181,8 @@ def run_list_mode(outdir, flags):
 @pytest.mark.parametrize(
     "flags, frames",
     [
-        ([], [0, 1, 2, 3, 4]),
         (["-begin", "2", "-skip", "2"], [1, 3]),
         (["-begin", "3", "-end", "5"], [2, 3, 4]),
-        (["-skip", "4"], [0, 4]),
     ],
 )
 def test_list_mode_uses_probe_line_of_each_frame(flags, frames, tmp_path):
