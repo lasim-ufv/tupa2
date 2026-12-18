@@ -58,8 +58,7 @@ CITATION
   molecular simulations. J. Comput. Chem. 2022, 43, 1113-1119.
   https://doi.org/10.1002/jcc.26873
 
-Based on 'cgo_arrow.py' by Thomas Holder. First version: Feb 2022,
-Virginia Tech. Tested with PyMOL 3.2.
+Based on 'cgo_arrow.py' by Thomas Holder. Tested with PyMOL 2.5.
 """
 
 import math
