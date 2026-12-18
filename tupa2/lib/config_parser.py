@@ -133,7 +133,7 @@ class Configuration:
         """Load and validate the configuration file."""
         if not self.configinput:
             raise TupaError(
-                ">>> Configuration file is a necessary input. "
+                ">>> Configuration file is a mandatory input. "
                 "Use -template to generate one.\n>>> Exiting...\n"
             )
 
@@ -194,8 +194,9 @@ class Configuration:
             self._parse_grid_selection()
 
         # Self-contribution removal applies only to point-probe modes
-        # where the concept of "atoms near the probe" is well defined.
-        # GRID mode spans a volume, so remove_self is not applicable.
+        # (COORDINATE and LIST), where the concept of "atoms near the
+        # probe" is well defined. GRID mode spans a volume, so 
+        # remove_self is not applicable.
         if self.mode in ("coordinate", "list"):
             self._parse_remove_self()
         else:
