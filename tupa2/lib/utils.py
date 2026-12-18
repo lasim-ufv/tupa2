@@ -154,7 +154,7 @@ def residue_bond_projection(res_fields, bond_unit, total_field_mag):
 
 
 ##############################################################
-# Residue bookkeeping and spatial deviation (shared by modes)
+# Residue bookkeeping and spatial deviation (shared by all modes)
 ##############################################################
 
 def residue_index(env_selection, n_universe_atoms):
@@ -287,6 +287,47 @@ def frame_progress(frames, verbose=False, label=""):
         mininterval=0.2 if interactive else 30.0, ascii=not interactive,
     )
 
+class RepeatedWarnings:
+    """Warnings that can repeat in every frame.
+
+    Each kind of warning is printed the first time it occurs (every time
+    with ``-verbose``). All occurrences are kept; :meth:`report` prints
+    how many frames were affected and writes the per-frame details to
+    ``run_info.log``.
+    """
+
+    def __init__(self, verbose=False):
+        self.verbose = verbose
+        self._entries = {}   # kind -> list of (time, message)
+
+    def warn(self, kind, message, time=None):
+        entries = self._entries.setdefault(kind, [])
+        if self.verbose or not entries:
+            print(message)
+            if not entries and not self.verbose:
+                print("    (shown once; a summary follows at the end of the run)")
+        entries.append((time, message))
+
+    def report(self, n_frames, logfile=None):
+        """Print one summary line per kind; append details to ``logfile``."""
+        if not self._entries:
+            return
+        where = f"; per-frame details in {logfile}" if logfile else ""
+        for kind, entries in self._entries.items():
+            print(f">>> WARNING summary: {kind} in {len(entries)} of "
+                  f"{n_frames} analysed frames{where}")
+        if logfile:
+            with open(logfile, "a", encoding="utf-8") as fh:
+                fh.write("\n# Warnings repeated during the run "
+                         "(time in ps, message)\n")
+                for kind, entries in self._entries.items():
+                    fh.write(f"## {kind}: {len(entries)} frame(s)\n")
+                    for time, message in entries:
+                        fh.write(f"{time}\t{message.strip()}\n")
+
+##############################################################
+# Dev option: wall-clock time per stage of a run
+##############################################################
 
 class _NoTimer:
     """Context manager that does nothing (profiling off)."""
@@ -304,7 +345,7 @@ _NO_TIMER = _NoTimer()
 
 
 class _SectionTimer:
-    """Adds the time spent inside ``with`` to one profiler category.
+    """Adds the time spent inside one profiler category.
 
     One instance per category, created once and reused, so timing a block
     costs two clock reads and an addition. Not reentrant: do not nest a
@@ -415,45 +456,6 @@ class Profiler:
         print(f">>> Time profile written to {logfile}")
 
 
-class RepeatedWarnings:
-    """Warnings that can repeat in every frame.
-
-    Each kind of warning is printed the first time it occurs (every time
-    with ``-verbose``). All occurrences are kept; :meth:`report` prints
-    how many frames were affected and writes the per-frame details to
-    ``run_info.log``.
-    """
-
-    def __init__(self, verbose=False):
-        self.verbose = verbose
-        self._entries = {}   # kind -> list of (time, message)
-
-    def warn(self, kind, message, time=None):
-        entries = self._entries.setdefault(kind, [])
-        if self.verbose or not entries:
-            print(message)
-            if not entries and not self.verbose:
-                print("    (shown once; a summary follows at the end of the run)")
-        entries.append((time, message))
-
-    def report(self, n_frames, logfile=None):
-        """Print one summary line per kind; append details to ``logfile``."""
-        if not self._entries:
-            return
-        where = f"; per-frame details in {logfile}" if logfile else ""
-        for kind, entries in self._entries.items():
-            print(f">>> WARNING summary: {kind} in {len(entries)} of "
-                  f"{n_frames} analysed frames{where}")
-        if logfile:
-            with open(logfile, "a", encoding="utf-8") as fh:
-                fh.write("\n# Warnings repeated during the run "
-                         "(time in ps, message)\n")
-                for kind, entries in self._entries.items():
-                    fh.write(f"## {kind}: {len(entries)} frame(s)\n")
-                    for time, message in entries:
-                        fh.write(f"{time}\t{message.strip()}\n")
-
-
 ##############################################################
 # Frame selection (-begin / -end / -skip)
 ##############################################################
@@ -542,7 +544,6 @@ def select_frames(n_frames, dt, begin=None, end=None, skip=1):
 ##############################################################
 # Mode-specific helpers
 ##############################################################
-
 
 def select_or_explain(universe, expression, role, option, updating=False):
     """``universe.select_atoms(expression)``, or a TupaError that says why not.
@@ -980,12 +981,17 @@ def check_box_vectors(universe, config):
 ##############################################################
 
 class RunningStats:
-    """Running mean and population standard deviation over frames.
+    """Average and standard deviation over frames, updated one frame at a time.
 
-    Uses Welford's update, so memory does not grow with the number of
-    frames and the result equals ``np.mean`` / ``np.std`` (ddof = 0) over
-    all values passed to :meth:`update`, without the round-off of the
-    sum-of-squares formula.
+    Each call to :meth:`update` adds one frame's values and refreshes the
+    average and the standard deviation, without keeping the earlier frames
+    in memory. Memory use therefore stays the same however long the
+    trajectory is.
+
+    The results are the same as ``np.mean`` and ``np.std`` (population
+    standard deviation, ddof = 0) computed over all frames at once. The
+    update rule used (Welford's method) also avoids the loss of precision
+    that the simpler "sum of squares" formula suffers on long trajectories.
 
     Parameters
     ----------

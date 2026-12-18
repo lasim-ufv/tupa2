@@ -43,6 +43,6 @@ def test_pymol_prints_plugin_path(tmp_path):
         capture_output=True, text=True, cwd=tmp_path).stdout.strip()
     assert os.path.dirname(path) == installed
     source = open(path, encoding="utf-8").read()
-    for command in ("efield_point", "efield_bond", "draw_bond_axis", "help_tupa"):
+    for command in ("efield_point", "efield_bond", "efield_traj", "draw_bond_axis", "help_tupa"):
         assert f'cmd.extend("{command}"' in source or f"cmd.extend('{command}'" in source
 

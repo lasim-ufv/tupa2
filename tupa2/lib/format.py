@@ -252,6 +252,34 @@ def open_outputs_bond(outdir):
     return outproj, outalig, outrbond, outresbond
 
 
+def write_spatial_deviation(fh, times, spatialdev):
+    """Write ``spatial_deviation.dat`` rows plus AVG/STDEV footer.
+
+    Parameters
+    ----------
+    fh : file object
+        Open ``spatial_deviation.dat`` handle (header already written).
+    times : sequence
+        Time of each frame (ps).
+    spatialdev : ndarray, shape (n_frames, 3)
+        ``[theta, proj, align]`` per frame, from
+        :func:`lib.utils.spatial_deviation`.
+    """
+    fh.writelines(
+        fmt_spatialdev_out_line(row, t=t) for t, row in zip(times, spatialdev)
+    )
+    # nan angles (zero field) are left out of the averages
+    fh.write("#---#\n")
+    fh.write(
+        "#AVG:       "
+        + fmt_spatialdev_out_line(nan_mean(spatialdev), lastline=True)
+    )
+    fh.write(
+        "#STDEV:     "
+        + fmt_spatialdev_out_line(nan_std(spatialdev), lastline=True)
+    )
+
+
 def open_grid_timeseries(
     outdir, n_frames, Mx, My, Mz, dt, grid_size, grid_center, grid_resolution,
     first_frame=0, skip=1,
@@ -391,35 +419,6 @@ def main():
 if __name__ == "__main__":
     main()
 '''
-
-
-def write_spatial_deviation(fh, times, spatialdev):
-    """Write ``spatial_deviation.dat`` rows plus AVG/STDEV footer.
-
-    Parameters
-    ----------
-    fh : file object
-        Open ``spatial_deviation.dat`` handle (header already written).
-    times : sequence
-        Time of each frame (ps).
-    spatialdev : ndarray, shape (n_frames, 3)
-        ``[theta, proj, align]`` per frame, from
-        :func:`lib.utils.spatial_deviation`.
-    """
-    fh.writelines(
-        fmt_spatialdev_out_line(row, t=t) for t, row in zip(times, spatialdev)
-    )
-    # nan angles (zero field) are left out of the averages
-    fh.write("#---#\n")
-    fh.write(
-        "#AVG:       "
-        + fmt_spatialdev_out_line(nan_mean(spatialdev), lastline=True)
-    )
-    fh.write(
-        "#STDEV:     "
-        + fmt_spatialdev_out_line(nan_std(spatialdev), lastline=True)
-    )
-
 
 def write_grid_postprocess_script(outdir):
     """Write the companion post-processing script for GRID-mode output.

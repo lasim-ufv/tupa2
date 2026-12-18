@@ -223,15 +223,19 @@ Fields are computed in real space from all selected atoms; no cutoff or Ewald su
 |---|---|
 | `efield_point` | Field vector at an atom (or the centre of several atoms) or at an `[X, Y, Z]` point |
 | `efield_bond` | Field vector at the midpoint of two atoms |
+| `efield_traj` | One field vector per frame, read from a TUPÃ2 output folder, as states that follow the trajectory |
 | `draw_bond_axis` | Arrow along the axis between two atoms (from the first to the second) |
 
 ```
-efield_point segid LIG and name O1, efield=[-117.9143, 150.3252, 86.5553], scale=0.01, color=red, efield_name=efield_O1
-efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.2675, -9.6722, 58.2067], scale=0.01, color=blue, efield_name=efield_C1-O1
-draw_bond_axis resname LIG and name C1, resname LIG and name O1, gap=0.5, color=gray60, name=axis_C1-O1
+efield_point segid LIG and name O1, efield=[-117.9143, 150.3252, 86.5553], scale=0.01, color=red, name=efield_O1
+efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.2675, -9.6722, 58.2067], scale=0.01, color=blue, name=efield_C1-O1
+draw_bond_axis resname LIG and name C1, resname LIG and name O1, color=gray60, name=axis_C1-O1
+efield_traj tupa_output, scale=0.01, step=10
 ```
 
-Optional arguments include `radius` (arrow thickness), `hlength` (arrow-head length as a fraction of the arrow), `hradius` (arrow-head radius) and `stdev` (half-angle in degrees of a translucent cone around the arrow, e.g. the average angle in `spatial_deviation.dat`, to show how much the field direction fluctuates). Tested with PyMOL 3.2.
+All arrows share one style: the shaft radius is fixed (`radius`, in Å), the head radius is a multiple of it (`head_width`, default 2) and the head takes a fraction of the arrow length (`head_length`, default 0.3), so only the length changes with the field. `stdev_angle` adds a translucent cone (half-angle in degrees, e.g. the average angle in `spatial_deviation.dat`) to show how much the field direction fluctuates, and `gap` shortens both ends of the bond axis arrow (default 0.2 Å).
+
+`efield_traj` reads `elecfield.dat` and `probe_info.dat` and loads one arrow per frame (or every `step`-th frame) as PyMOL states. Load the same trajectory that TUPÃ2 analysed (same frames, without fitting) and the arrows follow it when you play the movie; the command warns if the number of states differs from the loaded structures. Tested with PyMOL 3.2.
 
 ## Running the tests
 
