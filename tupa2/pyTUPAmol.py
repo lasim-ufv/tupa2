@@ -2,7 +2,6 @@
 # Dec 2026
 
 import math
-import os
 
 import numpy as np
 from pymol import cmd, cgo, CmdException
@@ -27,7 +26,8 @@ ARROW STYLE
 ARGUMENTS
     atom1, atom2 = string: single atom selection or list of 3 floats {default: pk1, pk2}
     point        = string: atom selection or list of 3 floats {default: pk1}
-    folder       = string: TUPÃ2 output folder with elecfield.dat and probe_info.dat {default: .}
+    efield_file  = string: TUPÃ2 field timeseries, e.g. elecfield.dat or elecfield_proj_onto_bond.dat
+    probe_file   = string: TUPÃ2 probe positions, probe_info.dat (required)
 
     efield      = list of 3 floats with the XYZ electric field components {default: [1.0, 1.0, 1.0]}
     scale       = float: arrow length (A) per field unit (MV/cm) {default: 1.0}
@@ -180,14 +180,15 @@ def help_tupa():
 
     - efield_point <point='pk1', efield=[EX,EY,EZ], scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, color='blue red', stdev_angle=0.0, name='', stdev_name=''>
 
-    - efield_traj <folder='.', scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, color='blue red', step=1, name=''>
-      One arrow per frame, read from elecfield.dat and probe_info.dat, loaded as states.
+    - efield_traj <efield_file, probe_file='', scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, color='blue red', step=1, name=''>
+      One arrow per frame, read from a field file (elecfield.dat, elecfield_proj_onto_bond.dat)
+      and the probe positions in probe_info.dat (probe_file is required), loaded as states.
       Load the same trajectory (same frames, no fitting) to see the arrows follow it.
 
     Ex1: draw_bond_axis resid 10 and resname SER and name OG, resid 1877 and resname HOH and name O
     Ex2: efield_bond resname LIG and name C, resname LIG and name O, efield=[10, 20, 15], scale=0.01, color=cyan, name=efield_ligand
     Ex3: efield_point [0,0,10], efield=[10, 20, 15], scale=0.01, color=cyan, name=efield_z10
-    Ex4: efield_traj tupa_output, scale=0.01, step=10
+    Ex4: efield_traj tupa_output/elecfield.dat, tupa_output/probe_info.dat, scale=0.01, step=10
     """
     print(text)
 
@@ -234,7 +235,7 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, head_length=0.
     _draw_field(position, efield, scale, style, stdev_angle, name, stdev_name)
 
 
-def efield_traj(folder='.', scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, color='blue red', step=1, name=''):
+def efield_traj(efield_file, probe_file='', scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, color='blue red', step=1, name=''):
     style = _arrow_style(radius, head_length, head_width, color)
     if style is None:
         return
@@ -242,14 +243,18 @@ def efield_traj(folder='.', scale=1.0, radius=0.1, head_length=0.3, head_width=2
     if step < 1:
         print("\nERROR! step must be 1 or more!")
         return
+    if not probe_file:
+        print("\nWARNING! probe_file is empty: give the probe_info.dat written by TUPÃ2 "
+              "together with the field file. Nothing was drawn.")
+        return
     try:
-        fields = _read_columns(os.path.join(folder, "elecfield.dat"))
-        probes = _read_columns(os.path.join(folder, "probe_info.dat"))
+        fields = _read_columns(efield_file)  # time, magnitude, Ex, Ey, Ez[, ...]
+        probes = _read_columns(probe_file)   # time, x, y, z
     except (OSError, ValueError) as error:
-        print(f"\nERROR! Could not read the TUPÃ2 output in '{folder}': {error}")
+        print(f"\nERROR! Could not read the TUPÃ2 output: {error}")
         return
     if len(fields) != len(probes):
-        print(f"\nERROR! elecfield.dat has {len(fields)} frames but probe_info.dat has {len(probes)}!")
+        print(f"\nERROR! {efield_file} has {len(fields)} frames but {probe_file} has {len(probes)}!")
         return
 
     name = name or cmd.get_unused_name('efield_traj')
