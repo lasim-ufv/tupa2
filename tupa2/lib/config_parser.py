@@ -225,27 +225,10 @@ class Configuration:
         self.selbond2 = bond2.strip('"')
 
     def _parse_coordinate_selection(self):
-        try:
-            raw = self.config.get("Probe Selection", "probecoordinate")
-        except _MISSING:
-            raise TupaError(
-                ">>> ERROR: in 'COORDINATE' mode, a set of coordinates "
-                "[X,Y,Z] must be provided!\n"
-            ) from None
-        try:
-            self.probecoordinate = np.array(
-                [float(item) for item in raw.strip("[]").split(",")]
-            )
-        except ValueError:
-            raise TupaError(
-                ">>> ERROR: in 'COORDINATE' mode, probecoordinate must be "
-                "a set of three coordinates [X,Y,Z]!\n"
-            ) from None
-        if self.probecoordinate.shape != (3,):
-            raise TupaError(
-                ">>> ERROR: probecoordinate must contain exactly three "
-                "values [X,Y,Z]!\n"
-            )
+        self.probecoordinate = np.array(self._parse_floats(
+            "Probe Selection", "probecoordinate", "X, Y, Z",
+            context="in 'COORDINATE' mode",
+        ))
 
     def _parse_list_selection(self):
         try:
@@ -261,20 +244,18 @@ class Configuration:
 
     def _parse_grid_selection(self):
         """Parse the GRID-mode parameters (size, center, resolution)."""
-        self.grid_size = self._parse_three_floats(
-            option="grid_size",
-            mode="GRID",
-            description="grid extents [sx, sy, sz]",
+        self.grid_size = self._parse_floats(
+            "Probe Selection", "grid_size", "sx, sy, sz",
+            context="in 'GRID' mode",
         )
         if any(s <= 0 for s in self.grid_size):
             raise TupaError(
                 ">>> ERROR: grid_size values must be positive!\n"
             )
 
-        self.grid_center = self._parse_three_floats(
-            option="grid_center",
-            mode="GRID",
-            description="grid center [cx, cy, cz]",
+        self.grid_center = self._parse_floats(
+            "Probe Selection", "grid_center", "cx, cy, cz",
+            context="in 'GRID' mode",
         )
 
         try:
@@ -295,32 +276,31 @@ class Configuration:
                 ">>> ERROR: grid_resolution must be positive!\n"
             )
 
-    def _parse_three_floats(self, option, mode, description):
-        """Parse a 3-element float list from ``[Probe Selection]``.
+    def _parse_floats(self, section, option, names, context=""):
+        """Read a list of numbers written as ``[a, b, c]`` in the config file.
 
-        Used by GRID mode for ``grid_size`` and ``grid_center``. The
-        config value must be written as ``[a, b, c]``.
+        ``names`` describes the values expected, e.g. "X, Y, Z"; the number
+        of names is the number of values required. ``context`` explains,
+        in the message for a missing option, when the option is needed
+        (e.g. "in 'GRID' mode"). Used for probecoordinate, grid_size,
+        grid_center and boxdimensions.
         """
+        expected = f"[{names}]"
+        n = len(names.split(","))
         try:
-            raw = self.config.get("Probe Selection", option)
+            raw = self.config.get(section, option)
         except _MISSING:
             raise TupaError(
-                f">>> ERROR: in '{mode}' mode, {description} must be "
-                "defined!\n"
+                f">>> ERROR: {context}, {option} must be defined as {expected}!\n"
             ) from None
         try:
-            values = [
-                float(item) for item in raw.strip("[]").split(",")
-            ]
+            values = [float(item) for item in raw.strip(' "[]').split(",")]
         except ValueError:
+            values = []
+        if len(values) != n:
             raise TupaError(
-                f">>> ERROR: {option} must be a set of three numbers "
-                f"{description.split('[')[-1]}!\n"
-            ) from None
-        if len(values) != 3:
-            raise TupaError(
-                f">>> ERROR: {option} must contain exactly three "
-                f"values {description.split('[')[-1]}!\n"
+                f">>> ERROR: {option} must contain {n} numbers {expected} "
+                f"(got {raw})!\n"
             )
         return values
 
@@ -415,19 +395,7 @@ class Configuration:
             return
 
         self.redefine_box = True
-
-        try:
-            value = self.config.get("Box Info", "boxdimensions")
-            self.boxdimensions = [
-                float(item) for item in value.strip("][").split(",")
-            ]
-        except (_MISSING + (ValueError,)):
-            raise TupaError(
-                ">>> ERROR: to redefine the box, boxdimensions must be provided!\n"
-            ) from None
-
-        if len(self.boxdimensions) != 6:
-            raise TupaError(
-                ">>> ERROR: boxdimensions should contain "
-                "[a, b, c, alpha, beta, gamma]!\n"
-            )
+        self.boxdimensions = self._parse_floats(
+            "Box Info", "boxdimensions", "a, b, c, alpha, beta, gamma",
+            context="to redefine the box",
+        )

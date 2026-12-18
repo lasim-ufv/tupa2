@@ -16,6 +16,9 @@ import sys
 import numpy as np
 import pytest
 
+from tupa2.lib.config_parser import Configuration
+from tupa2.lib.errors import TupaError
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 
@@ -271,3 +274,99 @@ def test_list_file_missing(tmp_path):
                    "-config", conf, "-outdir", str(tmp_path / "out")])
     assert rc != 0
     assert "file_of_coordinates not found: nowhere.dat" in log
+
+
+# --- Errors in the user's input: message only, no traceback ------------------
+
+def _conf(tmp_path, env="segid ENV", probe="selatom = segid PRB", solvent=None):
+    text = (f"[Environment Selection]\nsele_environment = {env}\n\n"
+            f"[Probe Selection]\nmode = ATOM\n{probe}\n\n")
+    if solvent is not None:
+        text += ("[Solvent]\ninclude_solvent = True\nsolvent_cutoff = 5\n"
+                 f"solvent_selection = {solvent}\n\n")
+    text += "[Time]\ndt = 1\n"
+    path = tmp_path / "c.conf"
+    path.write_text(text)
+    return path
+
+
+def _run_tupa(tmp_path, conf, *flags):
+    return subprocess.run(
+        [sys.executable, "-m", "tupa2", "-top", "point_charges.psf",
+         "-traj", "point_charges_5frames.pdb", "-config", str(conf),
+         "-outdir", str(tmp_path / "out"), *flags],
+        cwd=DATA, capture_output=True, text=True)
+
+
+@pytest.mark.parametrize("kwargs, option, expression, reason", [
+    ({"env": "segid ENV and nome Ca"}, "sele_environment", "segid ENV and nome Ca",
+     "MDAnalysis: Unknown selection token: 'nome'"),
+    ({"probe": "selatom = segid PRB and nome C"}, "selatom", "segid PRB and nome C",
+     "MDAnalysis: Unknown selection token: 'nome'"),
+    ({"env": "segid XYZ"}, "sele_environment", "segid XYZ", "is empty"),
+    ({"probe": "selatom = segid XYZ"}, "selatom", "segid XYZ", "is empty"),
+    ({"solvent": "resname TIP3"}, "solvent_selection", "resname TIP3", "is empty"),
+    ({"solvent": "resnam TIP3"}, "solvent_selection", "resnam TIP3",
+     "MDAnalysis: Unknown selection token"),
+])
+def test_bad_selection_reported_without_traceback(tmp_path, kwargs, option,
+                                                  expression, reason):
+    proc = _run_tupa(tmp_path, _conf(tmp_path, **kwargs))
+    assert proc.returncode == 1
+    assert f"{option} = {expression}" in proc.stderr
+    assert reason in proc.stderr
+    assert "Traceback" not in proc.stdout + proc.stderr
+
+
+def test_dev_shows_traceback_of_user_errors(tmp_path):
+    proc = _run_tupa(tmp_path, _conf(tmp_path, env="segid XYZ"), "--dev")
+    assert proc.returncode != 0
+    assert "Traceback" in proc.stderr and "TupaError" in proc.stderr
+
+
+# --- Lists of numbers in the configuration ([a, b, c]) -----------------------
+
+def _config(tmp_path, probe, box=""):
+    path = tmp_path / "c.conf"
+    path.write_text("[Environment Selection]\nsele_environment = segid ENV\n\n"
+                    f"[Probe Selection]\n{probe}\n\n{box}[Time]\ndt = 1\n")
+    return Configuration(str(path))
+
+
+COORD = "mode = COORDINATE\n"
+GRID = "mode = GRID\ngrid_resolution = 1\n"
+BOX = "[Box Info]\nredefine_box = True\n"
+
+
+def test_lists_of_numbers_are_read(tmp_path):
+    c = _config(tmp_path, COORD + "probecoordinate = [1, 2.5, -3]")
+    np.testing.assert_array_equal(c.probecoordinate, [1, 2.5, -3])
+    c = _config(tmp_path, GRID + "grid_size = [10, 10, 4]\ngrid_center = 1,2,3")
+    assert c.grid_size == [10, 10, 4] and c.grid_center == [1, 2, 3]
+    c = _config(tmp_path, COORD + "probecoordinate = [0,0,0]",
+                box=BOX + "boxdimensions = [50, 50, 60, 90, 90, 120]\n\n")
+    assert c.boxdimensions == [50, 50, 60, 90, 90, 120]
+
+
+@pytest.mark.parametrize("probe, box, message", [
+    (COORD, "", "in 'COORDINATE' mode, probecoordinate must be defined as [X, Y, Z]"),
+    (COORD + "probecoordinate = [1, 2]", "",
+     "probecoordinate must contain 3 numbers [X, Y, Z] (got [1, 2])"),
+    (COORD + "probecoordinate = [1, a, 3]", "",
+     "probecoordinate must contain 3 numbers [X, Y, Z] (got [1, a, 3])"),
+    (GRID + "grid_center = [0, 0, 0]", "",
+     "in 'GRID' mode, grid_size must be defined as [sx, sy, sz]"),
+    (GRID + "grid_size = [10, 10, 10]\ngrid_center = [0, 0]", "",
+     "grid_center must contain 3 numbers [cx, cy, cz] (got [0, 0])"),
+    (COORD + "probecoordinate = [0, 0, 0]", BOX + "\n",
+     "to redefine the box, boxdimensions must be defined as "
+     "[a, b, c, alpha, beta, gamma]"),
+    (COORD + "probecoordinate = [0, 0, 0]",
+     BOX + "boxdimensions = [50, 50, abc, 90, 90, 90]\n\n",
+     "boxdimensions must contain 6 numbers [a, b, c, alpha, beta, gamma] "
+     "(got [50, 50, abc, 90, 90, 90])"),
+])
+def test_bad_lists_of_numbers(tmp_path, probe, box, message):
+    with pytest.raises(TupaError) as err:
+        _config(tmp_path, probe, box)
+    assert message in str(err.value)
