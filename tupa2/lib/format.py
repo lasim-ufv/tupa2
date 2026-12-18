@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """Output file handling and line formatting for TUPÃ.
 
@@ -253,6 +253,7 @@ def open_outputs_bond(outdir):
 
     return outproj, outalig, outrbond, outresbond
 
+
 def open_grid_timeseries(
     outdir, n_frames, Mx, My, Mz, dt, grid_size, grid_center, grid_resolution,
     first_frame=0, skip=1,
@@ -440,11 +441,12 @@ def write_grid_postprocess_script(outdir):
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(_GRID_POSTPROCESS_SCRIPT)
     os.chmod(path, 0o755)
-    #print(f">>> Wrote post-processing script to {path}")
+    # print(f">>> Wrote post-processing script to {path}")
 
 ##############################################################
 # Line formatting
 ##############################################################
+
 
 def fmt_efield_out_line(field_array, t=None, lastline=False):
     """Format a line for ``elecfield.dat``.
@@ -610,7 +612,3 @@ def fmt_grid_frame_line(E_grid):
     buf = io.StringIO()
     np.savetxt(buf, flat[np.newaxis, :], fmt="%15.6f")
     return buf.getvalue()
-
-
-
-

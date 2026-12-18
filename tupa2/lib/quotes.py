@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 Brazilian literature quotes for TUPÃ2.

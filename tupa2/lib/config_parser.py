@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 Configuration file parser for TUPÃ.
@@ -195,7 +195,7 @@ class Configuration:
 
         # Self-contribution removal applies only to point-probe modes
         # (COORDINATE and LIST), where the concept of "atoms near the
-        # probe" is well defined. GRID mode spans a volume, so 
+        # probe" is well defined. GRID mode spans a volume, so
         # remove_self is not applicable.
         if self.mode in ("coordinate", "list"):
             self._parse_remove_self()

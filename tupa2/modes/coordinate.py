@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 COORDINATE mode for TUPÃ.
@@ -147,7 +147,7 @@ def run(context):
 
         #####################################
         # Calculate the electric field at the probe point
-        
+
         with profiler.section("math"):
             # Convert atomic positions from Angstrom to Meters
             positions = enviroment_selection.positions * ANGSTROM_TO_M
@@ -177,7 +177,7 @@ def run(context):
             global_indices = enviroment_selection.indices
             res_ids = global_atom_idx_to_res_id[global_indices]
 
-            #sum per-atom fields by residue -> (n_res, 3).
+            # sum per-atom fields by residue -> (n_res, 3).
             n_res = len(unique_residues)
 
             # Any atom added by include_solvent has res_ids == -1; bincount
@@ -262,4 +262,3 @@ def run(context):
         outres.close()
         out.close()
         outangle.close()
-

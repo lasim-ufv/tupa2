@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """Banner, configuration template (-template) and configuration help (-h)."""
 

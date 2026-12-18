@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """The installed package: tupa2 command, -version and -pymol.
 

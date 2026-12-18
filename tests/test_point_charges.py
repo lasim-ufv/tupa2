@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """End-to-end test of TUPÃ2 on a system with known analytic fields.
 

@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 BOND mode for TUPÃ.
@@ -103,7 +103,7 @@ def run(context):
     outproj, outalig, outrbond, outresproj = format.open_outputs_bond(outdir)
 
     efield_timeseries = {}     # time -> [|E|, Ex, Ey, Ez]
-    projection_timeseries = {} # time -> [signed |E_proj|, x, y, z]
+    projection_timeseries = {}  # time -> [signed |E_proj|, x, y, z]
     projalignment = {}         # time -> [angle (deg), alignment %]
     buffer_probe = []
     buffer_efield = []
@@ -250,7 +250,7 @@ def run(context):
             global_indices = enviroment_selection.indices
             res_ids = global_atom_idx_to_res_id[global_indices]
 
-            #sum per-atom fields by residue -> (n_res, 3).
+            # sum per-atom fields by residue -> (n_res, 3).
             n_res = len(unique_residues)
 
             # Any atom added by include_solvent has res_ids == -1; bincount
@@ -427,4 +427,3 @@ def run(context):
         outalig.close()
         outrbond.close()
         outangle.close()
-

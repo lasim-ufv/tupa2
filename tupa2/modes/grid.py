@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 GRID mode for TUPÃ.
@@ -62,7 +62,6 @@ from tupa2.lib.utils import (
     frame_time,
     frame_progress,
 )
-
 
 
 # NumPy engine: number of Z-planes processed per slab. Limits the intermediate arrays
@@ -204,4 +203,3 @@ def run(context):
     # Close output
     with profiler.section("io"):
         outgrid.close()
-

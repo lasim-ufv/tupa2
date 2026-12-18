@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """Analytical and utility functions for TUPÃ.
 
@@ -592,7 +592,6 @@ def create_probe_selection(universe, config):
     else:
         print(">>> Excluding solvent molecules from the calculation...")
 
-    
     # for ATOM mode
     if config.mode == "atom":
         probe_selection = select_or_explain(
@@ -664,7 +663,6 @@ def create_probe_selection(universe, config):
             )
         return probe_selection
 
-
     # for LIST mode
     if config.mode == "list":
         print("\n>>> Running in LIST mode!")
@@ -722,7 +720,7 @@ def create_probe_selection(universe, config):
         print(f">>> Grid center: {config.grid_center} A")
         print(f">>> Grid resolution: {config.grid_resolution} A\n")
         return None
-    
+
     raise TupaError(
         ">>> MODE should be 'bond', 'atom', 'coordinate' or 'list'!"
     )
@@ -804,7 +802,6 @@ def update_environment(universe, config, elecfield_selection, refposition,
     else:
         environment_selection = elecfield_selection
 
-
     # Check for self-contributions
     self_contribution = environment_selection.select_atoms(
         f"byres point {refposition[0]} {refposition[1]} "
@@ -844,7 +841,7 @@ def dump_coordinates(universe, time, environment_selection, outdir):
     If ``time`` is present in ``dumptime``, writes ``frame_<time>ps.pdb``
     and ``environment_<time>ps.pdb`` to ``outdir``.
     """
-    
+
     framefile = os.path.join(outdir, f"frame_{time}ps.pdb")
     envfile = os.path.join(outdir, f"environment_{time}ps.pdb")
     print(f"   >>> Dumping frame (Time = {time} ps)! Check {framefile}")

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding:utf-8 -*-
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 from chempy import cpv
 from pymol import cmd, cgo, CmdException
@@ -35,9 +35,11 @@ ARGUMENTS
 	stdev_name  = string: name of CGO object for the 3D standard deviation
 '''
 
+
 def mag(vector):
 	mag = np.linalg.norm(vector)
 	return mag
+
 
 def _three_floats(values):
 	"""Return [x, y, z] as floats from three numbers, or None if not possible."""
@@ -46,6 +48,7 @@ def _three_floats(values):
 	except (TypeError, ValueError):
 		return None
 	return vector if len(vector) == 3 else None
+
 
 def get_vec(array):
 	"""Field vector as [x, y, z].
@@ -66,6 +69,7 @@ def get_vec(array):
 			return vector
 	print("Warning! Could not make a vector from the efield array (expected [x, y, z])!")
 	return False
+
 
 def get_coord(v):
 	"""Position as [x, y, z]: from a selection (one atom, or the centre of
@@ -92,7 +96,7 @@ def get_coord(v):
 	try:
 		# if it is a pk1 or a syntax selection
 		nAtoms = cmd.count_atoms(v)
-		if nAtoms==1:
+		if nAtoms == 1:
 			# atom coordinates
 			position = cmd.get_atom_coords(v)
 			return position
@@ -112,6 +116,7 @@ def get_coord(v):
 
 	return position
 
+
 def help_tupa():
 	help = """
 	Welcome to pyTUPÃmol!
@@ -130,6 +135,8 @@ def help_tupa():
 	print(help)
 
 ##############################################
+
+
 def draw_bond_axis(atom1='pk1', atom2='pk2', radius=0.1, gap=0.5, hlength=0.4, hradius=0.2, color='gray60', name=''):
 	radius, gap = float(radius), float(gap)
 	hlength, hradius = float(hlength), float(hradius)
@@ -154,8 +161,8 @@ def draw_bond_axis(atom1='pk1', atom2='pk2', radius=0.1, gap=0.5, hlength=0.4, h
 	print("###############################\n")
 
 	if hlength < 0 or hradius < 0:
-		hlength=0.2
-		hradius=0.2
+		hlength = 0.2
+		hradius = 0.2
 
 	if gap:
 		diff = cpv.scale(normal, gap)
@@ -174,6 +181,7 @@ def draw_bond_axis(atom1='pk1', atom2='pk2', radius=0.1, gap=0.5, hlength=0.4, h
 	cmd.load_cgo(obj, name)
 	return
 
+
 def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radius=0.1, hlength=0.3, hradius=None, color='blue red', stdev=0.0, efield_name='', stdev_name=''):
 
 	if efield is None:
@@ -189,7 +197,7 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 		hlength = 1 - hlength
 
 	if hradius is None:
-		hradius = float(radius)*2 # arrow head 2 times more width than the cylinder
+		hradius = float(radius)*2  # arrow head 2 times more width than the cylinder
 	else:
 		hradius = float(hradius)
 
@@ -200,8 +208,8 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 	color1 = list(cmd.get_color_tuple(color1))
 	color2 = list(cmd.get_color_tuple(color2))
 
-	xyz1 = get_coord(bond_atom1) # get the coordinates from which the arrow will be drawn
-	xyz2 = get_coord(bond_atom2) # get the coordinates which the arrow will be drawn to
+	xyz1 = get_coord(bond_atom1)  # get the coordinates from which the arrow will be drawn
+	xyz2 = get_coord(bond_atom2)  # get the coordinates which the arrow will be drawn to
 
 	if xyz1 is False or xyz2 is False:
 		print("\nERROR! Could not find coordinates for the provided selection!")
@@ -212,8 +220,8 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 	efield = get_vec(efield)
 	if efield is False:
 		return
-	efield = cpv.scale(efield,scale)
-	efieldhat = cpv.normalize(efield) # create the unit vector of vector efield
+	efield = cpv.scale(efield, scale)
+	efieldhat = cpv.normalize(efield)  # create the unit vector of vector efield
 	efieldmag = mag(efield)
 
 	print("\n##############################")
@@ -226,7 +234,7 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 
 	# The arrow is a cylinder plus a cone. So we actually draw a cylinder and
 	# discount from it the size of the arrow head (the cone).
-	end = cpv.add(efield,xyz)
+	end = cpv.add(efield, xyz)
 	xyz_cyl = cpv.add(cpv.scale(efield, hlength), xyz)
 
 	obj = [cgo.CYLINDER] + xyz + xyz_cyl + [radius] + color1 + color2 + \
@@ -236,7 +244,6 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 	if not efield_name:
 		efield_name = cmd.get_unused_name('efield')
 	cmd.load_cgo(obj, efield_name)
-
 
 	if stdev > 0.0:
 		# Translucent cone of half-angle `stdev` around the arrow shaft
@@ -255,6 +262,7 @@ def efield_bond(bond_atom1='pk1', bond_atom2='pk2', efield=None, scale=1.0, radi
 
 		cmd.load_cgo(obj2, stdev_name)
 
+
 def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, hradius=None, color='blue red', stdev=0.0, efield_name='', stdev_name=''):
 
 	if efield is None:
@@ -270,7 +278,7 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, h
 		hlength = 1 - hlength
 
 	if hradius is None:
-		hradius = float(radius)*2 # arrow head 2 times more width than the cylinder
+		hradius = float(radius)*2  # arrow head 2 times more width than the cylinder
 	else:
 		hradius = float(hradius)
 
@@ -289,8 +297,8 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, h
 	efield = get_vec(efield)
 	if efield is False:
 		return
-	efield = cpv.scale(efield,scale)
-	efieldhat = cpv.normalize(efield) # create the unit vector of vector efield
+	efield = cpv.scale(efield, scale)
+	efieldhat = cpv.normalize(efield)  # create the unit vector of vector efield
 	efieldmag = mag(efield)
 
 	print("\n##############################")
@@ -303,7 +311,7 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, h
 
 	# The arrow is a cylinder plus a cone. So we actually draw a cylinder and
 	# discount from it the size of the arrow head (the cone).
-	end = cpv.add(efield,xyz)
+	end = cpv.add(efield, xyz)
 	xyz_cyl = cpv.add(cpv.scale(efield, hlength), xyz)
 
 	obj = [cgo.CYLINDER] + xyz + xyz_cyl + [radius] + color1 + color2 + \
@@ -313,7 +321,6 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, h
 	if not efield_name:
 		efield_name = cmd.get_unused_name('efield')
 	cmd.load_cgo(obj, efield_name)
-
 
 	if stdev > 0.0:
 		# Translucent cone of half-angle `stdev` around the arrow shaft
@@ -332,6 +339,7 @@ def efield_point(point='pk1', efield=None, scale=1.0, radius=0.1, hlength=0.3, h
 
 		cmd.load_cgo(obj2, stdev_name)
 ###################################################
+
 
 cmd.extend('help_tupa', help_tupa)
 cmd.extend('draw_bond_axis', draw_bond_axis)

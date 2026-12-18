@@ -1,28 +1,28 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 import numpy as np
 
 from tupa2.lib.constants import K_COULOMB, V_PER_M_TO_MV_PER_CM
 
+
 def compute_field(positions, charges, ref_pos):
     """
     Calculates the electric field vectors using vectorized NumPy operations.
     """
-    
+
     rvecs = ref_pos - positions
     rmags = np.linalg.norm(rvecs, axis=1)
-    
-    # Avoid division by zero
-    rmags[rmags == 0] = 1e-10 
-    
-    rhats = rvecs / rmags[:, np.newaxis]
-    
-    Efs = rhats * (K_COULOMB * charges[:, np.newaxis] / (rmags[:, np.newaxis]**2))
-    Efs *= V_PER_M_TO_MV_PER_CM # convert to MegaVolt per centimeter
-    
-    return Efs
 
+    # Avoid division by zero
+    rmags[rmags == 0] = 1e-10
+
+    rhats = rvecs / rmags[:, np.newaxis]
+
+    Efs = rhats * (K_COULOMB * charges[:, np.newaxis] / (rmags[:, np.newaxis]**2))
+    Efs *= V_PER_M_TO_MV_PER_CM  # convert to MegaVolt per centimeter
+
+    return Efs
 
 
 def compute_field_on_grid(

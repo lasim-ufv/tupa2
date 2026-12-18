@@ -1,5 +1,5 @@
-#Marcelo D. Polêto - mdpoleto[at]ufv.br
-#Dec 2026
+# Marcelo D. Polêto - mdpoleto[at]ufv.br
+# Dec 2026
 
 """
 ATOM mode for TUPÃ.
@@ -49,7 +49,6 @@ from tupa2.lib.utils import (
 # Physical constants (CODATA 2022 / SI 2019)
 
 
-
 def run(context):
     """Execute the full ATOM mode pipeline.
 
@@ -92,7 +91,6 @@ def run(context):
     n_res = len(unique_residues)
     res_stats = RunningStats((n_res, 2))
 
-
     #####################################
     # Loop over the trajectory
     print("\n>>> Calculating Electric Field (ATOM mode):")
@@ -103,7 +101,7 @@ def run(context):
         )
     ):
         #####################################
-        
+
         with profiler.section("mda"):
             # Update the probe and the environment
             refposition = update_probe_position(u, config, probe_selection)
@@ -132,7 +130,7 @@ def run(context):
 
         #####################################
         # Calculate the electric field at the probe point
-        
+
         with profiler.section("math"):
             # Convert atomic positions from Angstrom to Meters
             positions = enviroment_selection.positions * ANGSTROM_TO_M
@@ -162,7 +160,7 @@ def run(context):
             global_indices = enviroment_selection.indices
             res_ids = global_atom_idx_to_res_id[global_indices]
 
-            #sum per-atom fields by residue -> (n_res, 3).
+            # sum per-atom fields by residue -> (n_res, 3).
             n_res = len(unique_residues)
 
             # Any atom added by include_solvent has res_ids == -1; bincount
@@ -247,4 +245,3 @@ def run(context):
         outres.close()
         out.close()
         outangle.close()
-
