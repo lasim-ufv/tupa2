@@ -1,47 +1,71 @@
 # Marcelo D. Polêto - mdpoleto[at]ufv.br
 # Dec 2026
+#
+# Authors: Marcelo D. Polêto (LaSIM, Federal University of Viçosa)
+# Version: 2.0.0
+# License: GPL-3.0-only
+# Website: https://github.com/lasim-ufv/tupa2
+
+"""pyTUPÃmol: draw TUPÃ2 electric fields as arrows in PyMOL
+
+pyTUPÃmol is installed with TUPÃ2 (`tupa2 -pymol` prints where the
+file is). It draws the fields computed by TUPÃ2 as 3D arrows (CGO
+objects) next to the molecules. Type `help_tupa` for a summary.
+
+COMMANDS
+  efield_point    field vector at an atom, the centre of several atoms,
+                  or an [X, Y, Z] point
+  efield_bond     field vector at the midpoint of two atoms
+  draw_bond_axis  arrow along the axis from atom1 to atom2
+  efield_traj     one field vector per frame, read from a TUPÃ2 field
+                  file (elecfield.dat, elecfield_proj_onto_bond.dat) and
+                  probe_info.dat, loaded as states that follow the
+                  trajectory
+  help_tupa       list the commands and their arguments
+
+ARROW STYLE
+  Every arrow is a cylinder (shaft) plus a cone (head). Only the length
+  changes with the field (|E| x scale, in Angstrom): the shaft radius is
+  fixed (radius), the head radius is a multiple of it (head_width) and
+  the head is a fraction of the arrow (head_length).
+
+ARGUMENTS
+  atom1, atom2  atom selections or [X, Y, Z]          {pk1, pk2}
+  point         atom selection or [X, Y, Z]           {pk1}
+  efield        [EX, EY, EZ] in MV/cm, e.g. the #AVG: line of elecfield.dat
+  efield_file   TUPÃ2 field timeseries (efield_traj)
+  probe_file    TUPÃ2 probe_info.dat (efield_traj, required)
+  scale         arrow length (A) per MV/cm            {1.0}
+  radius        shaft radius in A                     {0.1}
+  head_length   head length, fraction of the arrow    {0.3}
+  head_width    head radius, multiple of radius       {2.0}
+  gap           A cut from each end of the bond axis  {0.2}
+  color         one or two PyMOL colours              {blue red}
+  stdev_angle   half-angle (degrees) of a translucent cone showing the
+                spatial deviation, from spatial_deviation.dat {0, none}
+  step          draw every step-th frame (efield_traj) {1}
+  name          name of the arrow object
+  stdev_name    name of the spatial deviation cone
+
+EXAMPLES
+  efield_point resname LIG and name O1, efield=[-117.9, 150.3, 86.6], scale=0.01
+  efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.3, -9.7, 58.2], scale=0.01
+  draw_bond_axis resname LIG and name C1, resname LIG and name O1
+  efield_traj out/elecfield.dat, out/probe_info.dat, scale=0.01, step=10
+
+CITATION
+  M. D. Polêto, J. A. Lemkul. TUPÃ: Electric field analyses for
+  molecular simulations. J. Comput. Chem. 2022, 43, 1113-1119.
+  https://doi.org/10.1002/jcc.26873
+
+Based on 'cgo_arrow.py' by Thomas Holder. First version: Feb 2022,
+Virginia Tech. Tested with PyMOL 3.2.
+"""
 
 import math
 
 import numpy as np
 from pymol import cmd, cgo, CmdException
-
-'''
-CREATION
-    (c) Marcelo D. Poleto, Feb 2022. Virginia Tech
-    This script was based on 'cgo_arrow.py' by Thomas Holder.
-    Dec 2026 (TUPÃ2): one arrow style for every command, clearer argument
-    names, and efield_traj for arrows that follow the trajectory frames.
-    Tested with PyMOL 3.2.
-DESCRIPTION
-    Allows the user to create arrows representing:
-    1) vector between 2 selected atoms (atom1 -> atom2)
-    2) Electric field vectors midway between 2 picked atoms ([atom1+atom2]/2)
-    3) Electric field vector at a given atom or coordinate
-    4) Electric field vectors along a trajectory, one per frame (PyMOL state)
-ARROW STYLE
-    Every arrow is a cylinder (shaft) plus a cone (head). Only the length
-    changes with the vector; the shaft radius is fixed, the head radius is a
-    multiple of the shaft radius and the head length a fraction of the arrow.
-ARGUMENTS
-    atom1, atom2 = string: single atom selection or list of 3 floats {default: pk1, pk2}
-    point        = string: atom selection or list of 3 floats {default: pk1}
-    efield_file  = string: TUPÃ2 field timeseries, e.g. elecfield.dat or elecfield_proj_onto_bond.dat
-    probe_file   = string: TUPÃ2 probe positions, probe_info.dat (required)
-
-    efield      = list of 3 floats with the XYZ electric field components {default: [1.0, 1.0, 1.0]}
-    scale       = float: arrow length (A) per field unit (MV/cm) {default: 1.0}
-    radius      = float: shaft radius in Angstrom {default: 0.1}
-    head_length = float: head length as a fraction of the arrow length {default: 0.3}
-    head_width  = float: head radius as a multiple of the shaft radius {default: 2.0}
-    gap         = float: distance (A) cut from each end of the bond axis arrow {default: 0.2}
-    color       = string: one or two color names (shaft start, rest of the arrow) {default: blue red}
-    stdev_angle = float: half-angle (degrees) of a translucent cone showing the
-                  spatial deviation of the field, e.g. from spatial_deviation.dat {default: 0, none}
-    step        = int: draw every step-th frame in efield_traj {default: 1}
-    name        = string: name of the arrow object
-    stdev_name  = string: name of the spatial deviation cone object
-'''
 
 
 def _three_floats(values):
