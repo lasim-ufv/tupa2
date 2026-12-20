@@ -322,6 +322,12 @@ def _run(argv):
         f">>> Analysing {len(frames)} of {len(u.trajectory)} frames: "
         f"{first_time} to {last_time} ps, every {step} frame(s)\n"
     )
+    # -dumptime only writes frames that are analysed; say which times are not
+    analysed_times = {float(frame_time(config.dt, i)) for i in range(start, stop, step)}
+    not_dumped = [t for t in dumptime if t not in analysed_times]
+    if not_dumped:
+        print(f">>> WARNING: -dumptime: nothing written for {', '.join(f'{t:g}' for t in not_dumped)} ps "
+              "(no analysed frame at that time).\n")
 
     setup_grid_engine(config.mode, cmd.ncpus)
 
