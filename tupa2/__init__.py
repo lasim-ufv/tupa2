@@ -3,4 +3,4 @@
 
 """TUPÃ2: electric field analyses for molecular dynamics simulations."""
 
-__version__ = "2.0.0a2"
+__version__ = "2.0.0a3"
