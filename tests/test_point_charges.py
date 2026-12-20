@@ -1,29 +1,27 @@
 # Marcelo D. Polêto - mdpoleto[at]ufv.br
 # Dec 2026
 
-"""End-to-end test of TUPÃ2 on a system with known analytic fields.
+"""Electric fields on a system of point charges whose answer is known.
 
-System (tests/data/point_charges.psf/.pdb), one frame, 60 A cubic box:
+System (tests/data/point_charges.psf/.pdb), one frame, 60 Å cubic box:
 
-    probe  PRB 1  C (-0.5,-0.5,0) q=0  and  O (0.5,0.5,0) q=0
-           -> centre of geometry and bond midpoint at the origin,
-              bond axis C->O along u = (1,1,0)/sqrt(2)
-    ENV 1  CAL  q=+2 at (-10,  0, 0)  ->  E1 = (+2a,  0, 0)
-    ENV 2  SOD  q=+1 at (+10,  0, 0)  ->  E2 = ( -a,  0, 0)
-    ENV 3  POT  q=+1 at (  0,+10, 0)  ->  E3 = (  0, -a, 0)
-    ENV 4  POT  q=+1 at (  0,-10, 0)  ->  E4 = (  0, +a, 0)
-                                          E_total = (a, 0, 0)
+    probe  PRB 1  C (-0.5, -0.5, 0) q = 0  and  O (0.5, 0.5, 0) q = 0
+           -> centre of the probe and midpoint of the C-O bond at the
+              origin; bond axis C -> O along u = (1, 1, 0)/sqrt(2)
+    ENV 1  Ca2+  q = +2 e at (-10,   0, 0) Å
+    ENV 2  Na+   q = +1 e at (+10,   0, 0) Å
+    ENV 3  K+    q = +1 e at (  0, +10, 0) Å
+    ENV 4  K+    q = +1 e at (  0, -10, 0) Å
 
-with a = q*e / (4*pi*eps0 * r^2) for q = 1 e and r = 10 A = 14.39965 MV/cm.
+The expected fields are computed here with Coulomb's law,
+E = q r / (4 pi eps0 |r|^3), for each ion at the origin. The fields of the
+two K+ cancel, and the Ca2+ field (+x) is twice the Na+ field (-x), so the
+total field points along +x and has the size of the Na+ field
+(14.39965 MV/cm).
 
-Expected per-residue alignment to the total field (paper Eq. 3,
-|proj(E_i -> E_total)| * 100 / |E_total|): 200, 100, 0, 0 %.
-
-Expected BOND-mode values (axis u):
-    total projection +a/sqrt(2), alignment 70.71 %, angle 45 deg
-    per residue E_i . u = +sqrt(2)a, -a/sqrt(2), -a/sqrt(2), +a/sqrt(2)
-    alignment to the bond |E_i . u| * 100 / |E_total| = 141.42, 70.71,
-    70.71, 70.71 %
+Expected contributions of each ion to the total field (paper Eq. 3,
+|projection of E_i onto E_total| * 100 / |E_total|): 200, 100, 0, 0 %.
+In BOND mode the total field is 45° from the bond axis (alignment 70.71 %).
 
 Run with:  python -m pytest tests/
 """
@@ -37,103 +35,134 @@ import pytest
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "data")
 
-# Field of +1 e at 10 A, from CODATA constants (independent of the code's).
-# CODATA 2022 / SI 2019, independent of the code's constants module
-K_COULOMB = 1 / (4 * np.pi * 8.8541878188e-12)   # N m^2 C^-2
-E_CHARGE = 1.602176634e-19          # C
-A = K_COULOMB * E_CHARGE / (10e-10) ** 2 * 1e-8   # MV/cm, ~14.39965
+# Constants from CODATA 2022, written here so that the tests do not depend
+# on the constants module of the code they check.
+COULOMB_K = 1 / (4 * np.pi * 8.8541878188e-12)   # 1/(4 pi eps0), N m^2 C^-2
+ELEMENTARY_CHARGE = 1.602176634e-19                # C per e
+ANGSTROM = 1e-10                                   # m
+V_PER_M_TO_MV_PER_CM = 1e-8                        # 1 V/m = 1e-8 MV/cm
 
-S2 = np.sqrt(2.0)
 RTOL, ATOL = 1e-5, 1e-4
 
-TOTAL_FIELD = [A, A, 0.0, 0.0]      # |E|, Ex, Ey, Ez
 
-# residue -> (|E_i|, alignment to total %)
-PER_RESIDUE = {
-    "ENV_1": (2 * A, 200.0),
-    "ENV_2": (A, 100.0),
-    "ENV_3": (A, 0.0),
-    "ENV_4": (A, 0.0),
-}
+def coulomb_field(charge, position, point=(0.0, 0.0, 0.0)):
+    """Field (MV/cm) at point (Å) from a point charge (e) at position (Å)."""
+    r = (np.asarray(point, float) - np.asarray(position, float)) * ANGSTROM
+    distance = np.linalg.norm(r)
+    field = COULOMB_K * charge * ELEMENTARY_CHARGE * r / distance ** 3   # V/m
+    return field * V_PER_M_TO_MV_PER_CM
 
-# residue -> (E_i . u, alignment to bond %)
-PER_RESIDUE_BOND = {
-    "ENV_1": (S2 * A, 100.0 * S2),
-    "ENV_2": (-A / S2, 100.0 / S2),
-    "ENV_3": (-A / S2, 100.0 / S2),
-    "ENV_4": (A / S2, 100.0 / S2),
+
+# residue -> (charge in e, position in Å)
+IONS = {
+    "ENV_1": (2.0, (-10.0, 0.0, 0.0)),    # Ca2+
+    "ENV_2": (1.0, (10.0, 0.0, 0.0)),     # Na+
+    "ENV_3": (1.0, (0.0, 10.0, 0.0)),     # K+
+    "ENV_4": (1.0, (0.0, -10.0, 0.0)),    # K+
 }
+ION_FIELDS = {name: coulomb_field(charge, position) for name, (charge, position) in IONS.items()}
+TOTAL_FIELD = sum(ION_FIELDS.values())
+TOTAL_MAGNITUDE = np.linalg.norm(TOTAL_FIELD)
+
+# residue -> alignment (%) to the total field, and to the bond axis,
+# set by the geometry alone
+ALIGNMENT_TO_TOTAL = {"ENV_1": 200.0, "ENV_2": 100.0, "ENV_3": 0.0, "ENV_4": 0.0}
+ALIGNMENT_TO_BOND = {"ENV_1": 100 * np.sqrt(2), "ENV_2": 100 / np.sqrt(2),
+                     "ENV_3": 100 / np.sqrt(2), "ENV_4": 100 / np.sqrt(2)}
+
+# bond axis of the probe, from C (-0.5, -0.5, 0) to O (0.5, 0.5, 0)
+BOND_AXIS = np.array([1.0, 1.0, 0.0]) / np.sqrt(2.0)
 
 
 def run_tupa(mode, outdir):
-    """Run tupa2 on the test system for ``mode`` and return outdir."""
-    cmd = [
+    """Run tupa2 on the test system with tests/data/config_<mode>.conf."""
+    command = [
         sys.executable, "-m", "tupa2",
         "-top", "point_charges.psf",
         "-traj", "point_charges.pdb",
         "-config", f"config_{mode}.conf",
         "-outdir", str(outdir),
     ]
-    proc = subprocess.run(cmd, cwd=DATA, capture_output=True, text=True)
+    proc = subprocess.run(command, cwd=DATA, capture_output=True, text=True)
     assert proc.returncode == 0, proc.stdout[-2000:] + proc.stderr[-2000:]
     return outdir
 
 
 def read_rows(path):
-    """Rows of a TUPÃ .dat file, skipping '#' and '@' header lines."""
-    with open(path) as fh:
-        return [ln.split() for ln in fh if ln.strip() and ln[0] not in "#@"]
+    """Rows of a TUPÃ2 .dat file, skipping the '#' and '@' header lines."""
+    with open(path) as handle:
+        return [line.split() for line in handle if line.strip() and line[0] not in "#@"]
 
 
 def read_per_residue(path):
-    return {r[0]: np.array(r[1:], dtype=float) for r in read_rows(path)}
+    """{residue name: array of the numbers on its line}."""
+    return {row[0]: np.array(row[1:], dtype=float) for row in read_rows(path)}
 
 
+# The total field at the probe is the sum of the four ions' Coulomb fields.
+# The probe is defined differently in each mode (an atom, a bond, a
+# coordinate, a list of positions), but always sits at the origin, so all
+# four modes must write the same line in elecfield.dat: |E|, Ex, Ey, Ez of
+# that sum (along +x, with Ey = Ez = 0).
 @pytest.mark.parametrize("mode", ["atom", "bond", "coordinate", "list"])
 def test_total_field(mode, tmp_path):
     out = run_tupa(mode, tmp_path / mode)
     rows = read_rows(out / "elecfield.dat")
     assert len(rows) == 1                       # one frame
     np.testing.assert_allclose(
-        np.array(rows[0][1:], dtype=float), TOTAL_FIELD, rtol=RTOL, atol=ATOL
+        np.array(rows[0][1:], dtype=float), [TOTAL_MAGNITUDE, *TOTAL_FIELD],
+        rtol=RTOL, atol=ATOL,
     )
 
 
+# Each ion is a residue, and elecfield_per_residue.dat reports the size of
+# its field and how much of it points along the total field (paper Eq. 3):
+# 200 % for Ca2+, 100 % for Na+ (opposite to the total field, but the
+# projection is taken in absolute value) and 0 % for the two K+, whose
+# fields are perpendicular to it. With one frame, every std is 0.
 @pytest.mark.parametrize("mode", ["atom", "bond", "coordinate", "list"])
 def test_per_residue_alignment_to_total(mode, tmp_path):
     out = run_tupa(mode, tmp_path / mode)
-    res = read_per_residue(out / "elecfield_per_residue.dat")
-    assert sorted(res) == sorted(PER_RESIDUE)
-    for name, (mag, align) in PER_RESIDUE.items():
-        # columns: |E_i| avg, std, alignment avg, std (single frame -> std 0)
+    per_residue = read_per_residue(out / "elecfield_per_residue.dat")
+    assert sorted(per_residue) == sorted(IONS)
+    for name, field in ION_FIELDS.items():
+        # columns: |E_i| mean, std, alignment mean, std
         np.testing.assert_allclose(
-            res[name], [mag, 0.0, align, 0.0], rtol=RTOL, atol=ATOL,
-            err_msg=f"{mode}: {name}",
+            per_residue[name], [np.linalg.norm(field), 0.0, ALIGNMENT_TO_TOTAL[name], 0.0],
+            rtol=RTOL, atol=ATOL, err_msg=f"{mode}: {name}",
         )
 
 
+# BOND mode projects the total field onto the bond axis u = (1, 1, 0)/sqrt(2),
+# which is 45° away from it. elecfield_proj_onto_bond.dat holds the signed
+# size of the projection, its x, y, z components and its direction (+1:
+# same way as u); elecfield_alignment.dat holds the alignment,
+# |projection| * 100 / |E_total| = cos(45°) = 70.71 %, and the angle.
 def test_bond_projection_of_total_field(tmp_path):
     out = run_tupa("bond", tmp_path / "bond")
+    projection = np.dot(TOTAL_FIELD, BOND_AXIS)
 
-    proj = np.array(read_rows(out / "elecfield_proj_onto_bond.dat")[0][1:],
-                    dtype=float)
-    # signed |proj|, proj_x, proj_y, proj_z, direction
+    written = np.array(read_rows(out / "elecfield_proj_onto_bond.dat")[0][1:], dtype=float)
     np.testing.assert_allclose(
-        proj, [A / S2, A / 2, A / 2, 0.0, 1.0], rtol=RTOL, atol=ATOL
+        written, [projection, *(projection * BOND_AXIS), np.sign(projection)],
+        rtol=RTOL, atol=ATOL,
     )
 
-    alig = np.array(read_rows(out / "elecfield_alignment.dat")[0][1:],
-                    dtype=float)
-    # alignment %, angle (deg)
-    np.testing.assert_allclose(alig, [100.0 / S2, 45.0], rtol=RTOL, atol=ATOL)
+    written = np.array(read_rows(out / "elecfield_alignment.dat")[0][1:], dtype=float)
+    np.testing.assert_allclose(written, [100 / np.sqrt(2), 45.0], rtol=RTOL, atol=ATOL)
 
 
+# BOND mode also projects each ion's field onto the bond axis u, keeping
+# the sign: positive for Ca2+ and the K+ at y = -10 Å, negative for Na+
+# and the K+ at y = +10 Å. The alignment to the bond is
+# |E_i . u| * 100 / |E_total|: 141.42 % for Ca2+ and 70.71 % for the others.
 def test_bond_per_residue_alignment_to_bond(tmp_path):
     out = run_tupa("bond", tmp_path / "bond")
-    res = read_per_residue(out / "residue_alignment_to_bond.dat")
-    assert sorted(res) == sorted(PER_RESIDUE_BOND)
-    for name, (proj, align) in PER_RESIDUE_BOND.items():
+    per_residue = read_per_residue(out / "residue_alignment_to_bond.dat")
+    assert sorted(per_residue) == sorted(IONS)
+    for name, field in ION_FIELDS.items():
+        # columns: projection mean, std, alignment mean, std
         np.testing.assert_allclose(
-            res[name], [proj, 0.0, align, 0.0], rtol=RTOL, atol=ATOL,
-            err_msg=name,
+            per_residue[name], [np.dot(field, BOND_AXIS), 0.0, ALIGNMENT_TO_BOND[name], 0.0],
+            rtol=RTOL, atol=ATOL, err_msg=name,
         )
