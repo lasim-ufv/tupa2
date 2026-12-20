@@ -81,6 +81,9 @@ def read_xyz(path):
     assert all(row[0] == "X" for row in rows)
     return np.array([row[1:] for row in rows], dtype=float)
 
+################################################
+# Tests:
+
 
 # A 3 x 3 x 3 grid (points at -1, 0 and +1 Å on each axis) is computed for
 # frames 0, 2 and 4 (-skip 2). The points must be listed with x changing

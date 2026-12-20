@@ -53,6 +53,16 @@ def coulomb_field(charge, position, point=(0.0, 0.0, 0.0)):
     return field * V_PER_M_TO_MV_PER_CM
 
 
+# The point charges system is defined in the PDB file below, which is read 
+# by TUPÃ2 to create the PSF file. The ions are residues ENV_1, ENV_2, ENV_3 and ENV_4.
+"""
+ATOM      1  C   CO      1      -0.500  -0.500   0.000  1.00  0.00      PRB
+ATOM      2  O   CO      1       0.500   0.500   0.000  1.00  0.00      PRB
+ATOM      3  CAL CAL     1     -10.000   0.000   0.000  1.00  0.00      ENV
+ATOM      4  SOD SOD     2      10.000   0.000   0.000  1.00  0.00      ENV
+ATOM      5  POT POT     3       0.000  10.000   0.000  1.00  0.00      ENV
+ATOM      6  POT POT     4       0.000 -10.000   0.000  1.00  0.00      ENV
+"""
 # residue -> (charge in e, position in Å)
 IONS = {
     "ENV_1": (2.0, (-10.0, 0.0, 0.0)),    # Ca2+
@@ -60,6 +70,7 @@ IONS = {
     "ENV_3": (1.0, (0.0, 10.0, 0.0)),     # K+
     "ENV_4": (1.0, (0.0, -10.0, 0.0)),    # K+
 }
+
 ION_FIELDS = {name: coulomb_field(charge, position) for name, (charge, position) in IONS.items()}
 TOTAL_FIELD = sum(ION_FIELDS.values())
 TOTAL_MAGNITUDE = np.linalg.norm(TOTAL_FIELD)
@@ -97,6 +108,10 @@ def read_rows(path):
 def read_per_residue(path):
     """{residue name: array of the numbers on its line}."""
     return {row[0]: np.array(row[1:], dtype=float) for row in read_rows(path)}
+
+
+################################################
+# Tests:
 
 
 # The total field at the probe is the sum of the four ions' Coulomb fields.

@@ -104,6 +104,9 @@ def read_field(tmp_path):
             if line.strip() and line[0] not in "#@"]
     return np.array([row[2:5] for row in rows], dtype=float)
 
+################################################
+# Tests:
+
 
 # The DCD has no box, so the box comes from redefine_box. The field in all
 # 5 frames must match the nearest-image sum: the DCD reader reloads the box
