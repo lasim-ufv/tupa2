@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Google Analytics (GA4): counts visits to this page -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-EW7F2KHJ1J"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-EW7F2KHJ1J');
+  </script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TUPÃ2 · Electric field analyses for molecular dynamics</title>
+  <meta name="description" content="TUPÃ2 computes the electric field that a set of atoms exerts on a point of interest in every frame of a molecular dynamics trajectory.">
+  <link rel="icon" href="https://raw.githubusercontent.com/lasim-ufv/tupa2/main/Figures/TUPA.png">
+  <style>
+    :root {
+      --ink: #1d2433;
+      --muted: #5b6475;
+      --line: #e3e6ec;
+      --bg: #ffffff;
+      --panel: #f6f7f9;
+      --accent: #1f5fbf;
+      --accent-dark: #174a96;
+      --code: #0f1726;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    a { color: var(--accent); }
+    a:hover { color: var(--accent-dark); }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+
+    header.hero { text-align: center; padding: 56px 0 40px; border-bottom: 1px solid var(--line); }
+    header.hero img { width: 360px; max-width: 80%; height: auto; }
+    header.hero h1 { font-size: 2.6rem; margin: 18px 0 4px; letter-spacing: 0.02em; }
+    header.hero p.tagline { font-size: 1.2rem; color: var(--muted); margin: 0 0 28px; }
+    .buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .button {
+      display: inline-block; padding: 10px 20px; border-radius: 8px;
+      border: 1px solid var(--accent); text-decoration: none; font-weight: 600;
+    }
+    .button.primary { background: var(--accent); color: #fff; }
+    .button.primary:hover { background: var(--accent-dark); color: #fff; }
+    .button:not(.primary):hover { background: var(--panel); }
+
+    nav.toc { position: sticky; top: 0; background: rgba(255, 255, 255, 0.95); border-bottom: 1px solid var(--line); z-index: 1; }
+    nav.toc .wrap { display: flex; gap: 22px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px; font-size: 0.95rem; white-space: nowrap; }
+    nav.toc a { text-decoration: none; color: var(--muted); }
+    nav.toc a:hover { color: var(--accent); }
+
+    section { padding: 44px 0 8px; }
+    h2 { font-size: 1.6rem; margin: 0 0 14px; }
+    h3 { font-size: 1.15rem; margin: 24px 0 8px; }
+    p { margin: 0 0 14px; }
+
+    .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 18px; }
+    .feature { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+    .feature strong { display: block; margin-bottom: 4px; }
+    .feature span { color: var(--muted); font-size: 0.95rem; }
+
+    pre {
+      background: var(--code); color: #e6edf3; border-radius: 8px;
+      padding: 14px 16px; overflow-x: auto; font-size: 0.9rem; line-height: 1.5;
+    }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+    p code, td code, li code { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; }
+
+    table { width: 100%; border-collapse: collapse; margin: 8px 0 18px; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    th { background: var(--panel); }
+
+    .note { border-left: 4px solid var(--accent); background: var(--panel); padding: 12px 16px; border-radius: 0 8px 8px 0; margin: 16px 0; }
+    .equation { text-align: center; font-size: 1.15rem; margin: 18px 0; }
+    figure { margin: 22px 0; text-align: center; }
+    figure img { max-width: 100%; height: auto; border-radius: 8px; }
+    figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 6px; }
+    blockquote { margin: 0 0 16px; padding: 12px 16px; background: var(--panel); border-radius: 8px; }
+
+    footer { margin-top: 48px; padding: 28px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+    footer p { margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <img src="https://raw.githubusercontent.com/lasim-ufv/tupa2/main/Figures/TUPA_LOGO.png" alt="TUPÃ logo">
+    <h1>TUPÃ2</h1>
+    <p class="tagline">Electric field analyses for molecular dynamics simulations</p>
+    <div class="buttons">
+      <a class="button primary" href="#installation">Install</a>
+      <a class="button" href="https://github.com/lasim-ufv/tupa2">Source code on GitHub</a>
+      <a class="button" href="https://doi.org/10.1002/jcc.26873">Paper (J. Comput. Chem.)</a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc">
+  <div class="wrap">
+    <a href="#about">About</a>
+    <a href="#installation">Installation</a>
+    <a href="#quick-start">Quick start</a>
+    <a href="#modes">Modes</a>
+    <a href="#pymol">PyMOL</a>
+    <a href="#citing">Citing</a>
+    <a href="https://github.com/lasim-ufv/tupa2#readme">Full documentation</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+<section id="about">
+  <h2>About</h2>
+  <p><strong>TUPÃ2</strong> computes the electric field that a chosen set of atoms (protein, membrane,
+  nucleic acid, solvent, ions...) exerts on a point of interest in every frame of a molecular dynamics
+  trajectory. It works with any force field that assigns partial charges to atoms, additive or polarizable
+  (AMBER, CHARMM, OPLS-AA, Drude, ...), and with the topology and trajectory formats that
+  <a href="https://www.mdanalysis.org">MDAnalysis</a> reads.</p>
+  <p>TUPÃ2 is the new version of <a href="https://github.com/mdpoleto/tupa">TUPÃ</a>
+  (<a href="https://doi.org/10.1002/jcc.26873">Polêto &amp; Lemkul, <em>J. Comput. Chem.</em> 2022</a>),
+  developed at <a href="https://github.com/lasim-ufv">LaSIM</a>, Federal University of Viçosa (UFV), Brazil.</p>
+
+  <div class="equation">
+    <strong>E</strong>(<strong>r</strong>) = (1 / 4πε<sub>0</sub>) Σ<sub><em>i</em></sub>
+    <em>q<sub>i</sub></em> (<strong>r</strong> − <strong>r</strong><sub><em>i</em></sub>) /
+    |<strong>r</strong> − <strong>r</strong><sub><em>i</em></sub>|<sup>3</sup>
+  </div>
+
+  <h3>What's new in TUPÃ2</h3>
+  <div class="features">
+    <div class="feature"><strong>Easy installation</strong>
+      <span>Install with conda or pip and run the <code>tupa2</code> command from any folder.</span></div>
+    <div class="feature"><strong>GRID mode</strong>
+      <span>The field on a regular 3D grid, frame by frame.</span></div>
+    <div class="feature"><strong>Frame selection</strong>
+      <span><code>-begin</code>, <code>-end</code> and <code>-skip</code> restrict the analysis to a time window and stride.</span></div>
+    <div class="feature"><strong>Faster</strong>
+      <span>Vectorized calculation and constant memory per residue; GRID mode runs on several cores with numba.</span></div>
+    <div class="feature"><strong>Triclinic boxes</strong>
+      <span>Truncated octahedra, rhombic dodecahedra and other triclinic cells, with true nearest images.</span></div>
+    <div class="feature"><strong>pyTUPÃmol</strong>
+      <span>A PyMOL plugin, installed with TUPÃ2, that draws the fields as 3D arrows, also along a trajectory.</span></div>
+  </div>
+</section>
+
+<section id="installation">
+  <h2>Installation</h2>
+  <p>TUPÃ2 runs on Linux, macOS and Windows with Python ≥ 3.10. Installing it in its own environment is recommended.</p>
+  <h3>With conda (conda-forge)</h3>
+<pre><code>conda create -n tupa2 -c conda-forge tupa2 numba
+conda activate tupa2</code></pre>
+  <h3>With pip</h3>
+<pre><code>python -m pip install "tupa2[fast]"</code></pre>
+  <p><a href="https://numba.pydata.org">numba</a> (<code>numba</code> or <code>[fast]</code>) is optional: it makes
+  GRID mode several times faster. Without it, GRID mode uses NumPy and gives the same results.
+  <code>tupa2 -version</code> prints the installed version.</p>
+</section>
+
+<section id="quick-start">
+  <h2>Quick start</h2>
+  <p>Write a configuration template, edit it, and run the analysis on a topology with partial charges and an
+  imaged trajectory:</p>
+<pre><code>tupa2 -template config.conf
+tupa2 -top system.psf -traj traj.dcd -config config.conf -outdir results</code></pre>
+  <p>Example: the field on a C=O bond (BOND mode), including water within 10 Å of the bond:</p>
+<pre><code>[Environment Selection]
+sele_environment    = protein
+
+[Probe Selection]
+mode                = BOND
+selbond1            = resname LIG and name C1
+selbond2            = resname LIG and name O1
+
+[Solvent]
+include_solvent     = True
+solvent_cutoff      = 10
+solvent_selection   = resname TIP3
+
+[Time]
+dt                  = 10</code></pre>
+  <div class="note">Trajectories must be imaged and centred, with whole molecules and the probe well inside the box.
+  All selections use the <a href="https://docs.mdanalysis.org/stable/documentation_pages/selections.html">MDAnalysis
+  selection syntax</a>. <code>tupa2 -h</code> prints every option and the full configuration reference.</div>
+</section>
+
+<section id="modes">
+  <h2>Calculation modes</h2>
+  <table>
+    <thead><tr><th>Mode</th><th>Probe point</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td><strong>ATOM</strong></td><td>One atom, or the centre of several, followed through the trajectory</td><td>Field felt by a ligand atom or an ion</td></tr>
+      <tr><td><strong>BOND</strong></td><td>Midpoint of two atoms; the field is also projected onto the bond axis</td><td>Field on a reacting bond, e.g. a carbonyl in an active site</td></tr>
+      <tr><td><strong>COORDINATE</strong></td><td>A fixed point [X, Y, Z]</td><td>Field at a site in a channel or cavity</td></tr>
+      <tr><td><strong>LIST</strong></td><td>One point per frame, read from a file</td><td>Probe positions from another analysis</td></tr>
+      <tr><td><strong>GRID</strong></td><td>Every point of a 3D grid</td><td>Map of the field in a region</td></tr>
+    </tbody>
+  </table>
+  <p>Fields are written in MV/cm, frame by frame and per residue, with averages and standard deviations.
+  The <a href="https://github.com/lasim-ufv/tupa2#output-files">full documentation</a> lists every output file
+  and how each quantity is defined.</p>
+</section>
+
+<section id="pymol">
+  <h2>Visualizing fields in PyMOL</h2>
+  <p><strong>pyTUPÃmol</strong> is a PyMOL plugin, installed together with TUPÃ2, that draws electric field
+  vectors as 3D arrows next to the molecules. <code>tupa2 -pymol</code> prints where the plugin file is;
+  install it in PyMOL with <em>Plugin → Plugin Manager → Install New Plugin</em>.</p>
+  <figure>
+    <img src="https://raw.githubusercontent.com/lasim-ufv/tupa2/main/Figures/pyTUPAmol_example.png" width="600" alt="Electric field vectors drawn with pyTUPÃmol on a benzene ring">
+    <figcaption>Electric field vectors drawn with pyTUPÃmol.</figcaption>
+  </figure>
+<pre><code>efield_point resname LIG and name O1, efield=[-117.9, 150.3, 86.6], scale=0.01
+efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.3, -9.7, 58.2], scale=0.01
+draw_bond_axis resname LIG and name C1, resname LIG and name O1
+efield_traj results/elecfield.dat, results/probe_info.dat, scale=0.01, step=10</code></pre>
+</section>
+
+<section id="citing">
+  <h2>Citing</h2>
+  <p>If you use TUPÃ2, please cite:</p>
+  <blockquote>M. D. Polêto, J. A. Lemkul. TUPÃ: Electric field analyses for molecular simulations.
+  <em>J. Comput. Chem.</em> <strong>2022</strong>, 43, 1113–1119.
+  <a href="https://doi.org/10.1002/jcc.26873">https://doi.org/10.1002/jcc.26873</a></blockquote>
+  <p>In Brazilian folklore, <a href="https://en.wikipedia.org/wiki/Tup%C3%A3_(mythology)">Tupã</a> is a
+  manifestation of God in the form of thunder. The name is pronounced <em>tu-pan</em>.</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>TUPÃ2 is free software under the <a href="https://github.com/lasim-ufv/tupa2/blob/main/LICENSE">GNU GPL v3.0</a>.
+    Bugs and requests: <a href="https://github.com/lasim-ufv/tupa2/issues">GitHub issues</a> ·
+    E-mail: mdpoleto[at]ufv.br · <a href="https://github.com/lasim-ufv">LaSIM</a>, Federal University of Viçosa.</p>
+    <p>This site uses Google Analytics to count visits. It does not collect names, e-mails or other personal data.</p>
+  </div>
+</footer>
+
+</body>
+</html>
