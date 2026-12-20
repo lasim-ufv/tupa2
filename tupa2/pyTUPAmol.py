@@ -21,6 +21,9 @@ COMMANDS
                   file (elecfield.dat, elecfield_proj_onto_bond.dat) and
                   probe_info.dat, loaded as states that follow the
                   trajectory
+  efield_grid     the time-averaged field at every point of a GRID-mode
+                  grid, read from grid_field_avg.dat (written by
+                  postprocess_grid.py), coloured by its magnitude
   help_tupa       list the commands and their arguments
 
 ARROW STYLE
@@ -35,6 +38,7 @@ ARGUMENTS
   efield        [EX, EY, EZ] in MV/cm, e.g. the #AVG: line of elecfield.dat
   efield_file   TUPÃ2 field timeseries (efield_traj)
   probe_file    TUPÃ2 probe_info.dat (efield_traj, required)
+  avg_file      grid_field_avg.dat from postprocess_grid.py (efield_grid)
   scale         arrow length (A) per MV/cm            {1.0}
   radius        shaft radius in A                     {0.1}
   head_length   head length, fraction of the arrow    {0.3}
@@ -44,6 +48,11 @@ ARGUMENTS
   stdev_angle   half-angle (degrees) of a translucent cone showing the
                 spatial deviation, from spatial_deviation.dat {0, none}
   step          draw every step-th frame (efield_traj) {1}
+  palette       PyMOL spectrum palette from the weakest to the strongest
+                field (efield_grid), e.g. rainbow, blue_white_red {white_magenta}
+  stride        draw every stride-th grid point along each axis (efield_grid) {1}
+  min_field     weaker arrows are lengthened to this field, in MV/cm (efield_grid) {0, none}
+  max_field     stronger arrows are cut to this field, in MV/cm (efield_grid) {0, none}
   name          name of the arrow object
   stdev_name    name of the spatial deviation cone
 
@@ -52,6 +61,7 @@ EXAMPLES
   efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.3, -9.7, 58.2], scale=0.01
   draw_bond_axis resname LIG and name C1, resname LIG and name O1
   efield_traj out/elecfield.dat, out/probe_info.dat, scale=0.01, step=10
+  efield_grid out/grid_field_avg.dat, scale=0.01, stride=2, max_field=200
 
 CITATION
   M. D. Polêto, J. A. Lemkul. TUPÃ: Electric field analyses for
@@ -192,10 +202,33 @@ def _read_columns(path):
     return rows
 
 
+def _palette(palette):
+    """RGB colours (n, 3) of a PyMOL spectrum palette, e.g. rainbow or
+    white_magenta (colour names joined by _), or None after an error."""
+    try:
+        from pymol.viewing import palette_colors_dict
+    except ImportError:
+        palette_colors_dict = {}
+    names = (palette_colors_dict.get(palette) or palette.replace("_", " ")).split()
+    colours = [cmd.get_color_tuple(colour) for colour in names]
+    if len(colours) < 2 or None in colours:
+        print(f"\nERROR! '{palette}' is not a palette of two or more PyMOL colours!")
+        return None
+    return np.array(colours, dtype=float)
+
+
+def _palette_colour(colours, fraction):
+    """Colour at fraction (0 to 1) along the palette, interpolated linearly."""
+    position = min(max(fraction, 0.0), 1.0) * (len(colours) - 1)
+    index = min(int(position), len(colours) - 2)
+    weight = position - index
+    return list(colours[index] * (1 - weight) + colours[index + 1] * weight)
+
+
 def help_tupa():
     text = """
     Welcome to pyTUPÃmol!
-    This plugin has 4 functions:
+    This plugin has 5 functions:
 
     - draw_bond_axis <atom1='pk1', atom2='pk2', radius=0.1, gap=0.2, head_length=0.3, head_width=2.0, color='gray60', name=''>
 
@@ -208,10 +241,15 @@ def help_tupa():
       and the probe positions in probe_info.dat (probe_file is required), loaded as states.
       Load the same trajectory (same frames, no fitting) to see the arrows follow it.
 
+    - efield_grid <avg_file, scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, palette='white_magenta', stride=1, min_field=0, max_field=0, name=''>
+      The time-averaged field at every grid point, from grid_field_avg.dat (run postprocess_grid.py
+      in the GRID output folder first), coloured from the weakest to the strongest field.
+
     Ex1: draw_bond_axis resid 10 and resname SER and name OG, resid 1877 and resname HOH and name O
     Ex2: efield_bond resname LIG and name C, resname LIG and name O, efield=[10, 20, 15], scale=0.01, color=cyan, name=efield_ligand
     Ex3: efield_point [0,0,10], efield=[10, 20, 15], scale=0.01, color=cyan, name=efield_z10
     Ex4: efield_traj tupa_output/elecfield.dat, tupa_output/probe_info.dat, scale=0.01, step=10
+    Ex5: efield_grid tupa_output/grid_field_avg.dat, scale=0.01, stride=2, max_field=200
     """
     print(text)
 
@@ -294,6 +332,67 @@ def efield_traj(efield_file, probe_file='', scale=1.0, radius=0.1, head_length=0
         print(f"WARNING! The loaded structures have {n_loaded} states, but '{name}' has {len(frames)}. "
               "The arrows will not follow the trajectory frame by frame.")
 
+
+def efield_grid(avg_file, scale=1.0, radius=0.1, head_length=0.3, head_width=2.0, palette='white_magenta', stride=1, min_field=0, max_field=0, name=''):
+    style = _arrow_style(radius, head_length, head_width, 'white')
+    colours = _palette(palette)
+    if style is None or colours is None:
+        return
+    radius, head_length, head_radius = style[:3]
+    stride, min_field, max_field = int(stride), float(min_field), float(max_field)
+    if stride < 1:
+        print("\nERROR! stride must be 1 or more!")
+        return
+    if min_field < 0 or max_field < 0 or (min_field and max_field and min_field >= max_field):
+        print("\nERROR! min_field and max_field must be positive, with min_field < max_field!")
+        return
+    try:
+        rows = np.array(_read_columns(avg_file), dtype=float)   # x y z |E|_avg Ex Ey Ez
+    except (OSError, ValueError) as error:
+        print(f"\nERROR! Could not read the TUPÃ2 output: {error}")
+        return
+    if rows.ndim != 2 or rows.shape[1] != 7:
+        print(f"\nERROR! {avg_file} is not a grid_field_avg.dat file (x y z |E|_avg Ex Ey Ez)!")
+        return
+
+    # keep every stride-th grid point along x, y and z
+    points, fields = rows[:, :3], rows[:, 4:7]
+    keep = np.ones(len(rows), dtype=bool)
+    for axis in range(3):
+        index = np.unique(points[:, axis].round(4), return_inverse=True)[1]
+        keep &= index % stride == 0
+    points, fields = points[keep], fields[keep]
+
+    # arrows outside [min_field, max_field] are brought to that limit,
+    # keeping their direction (a zero field has no direction and is skipped)
+    magnitudes = np.linalg.norm(fields, axis=1)
+    nonzero = magnitudes > 0
+    points, fields, magnitudes = points[nonzero], fields[nonzero], magnitudes[nonzero]
+    if len(magnitudes) == 0:
+        print(f"\nERROR! The field is zero at every point of {avg_file}; nothing to draw.")
+        return
+    if min_field or max_field:
+        limited = np.clip(magnitudes, min_field or None, max_field or None)
+        fields *= (limited / magnitudes)[:, None]
+        magnitudes = limited
+    # colours run from min_field (or the weakest field) to max_field (or the strongest)
+    lowest = min_field or magnitudes.min()
+    highest = max_field or magnitudes.max()
+    span = highest - lowest
+
+    arrows = []
+    for point, field, magnitude in zip(points, fields, magnitudes):
+        colour = _palette_colour(colours, (magnitude - lowest) / span if span else 1.0)
+        arrows += _arrow(point, point + field * float(scale), radius, head_length, head_radius,
+                         colour, colour)
+
+    name = name or cmd.get_unused_name('efield_grid')
+    cmd.load_cgo(arrows, name)
+    print(f"\npyTUPÃmol: {len(points)} grid points drawn as '{name}' (every {stride} point(s) per axis).")
+    limits = [f"{label} = {value:g}" for label, value in (("min_field", min_field), ("max_field", max_field)) if value]
+    print(f"Colours: {palette}, from {lowest:.2f} to {highest:.2f} MV/cm"
+          + (f" (arrows limited to {' and '.join(limits)} MV/cm)." if limits else "."))
+
 ###################################################
 
 
@@ -302,3 +401,4 @@ cmd.extend('draw_bond_axis', draw_bond_axis)
 cmd.extend('efield_bond', efield_bond)
 cmd.extend('efield_point', efield_point)
 cmd.extend('efield_traj', efield_traj)
+cmd.extend('efield_grid', efield_grid)

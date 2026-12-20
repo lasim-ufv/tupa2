@@ -48,7 +48,7 @@ def test_version():
 
 # -pymol must print the full path of the pyTUPÃmol plugin inside the
 # installed package (the one the command runs, not a copy in the
-# repository), and that file must register the five PyMOL commands.
+# repository), and that file must register the six PyMOL commands.
 def test_pymol_prints_plugin_path(tmp_path):
     path = run("-pymol", cwd=tmp_path).strip()
     assert os.path.isabs(path) and os.path.basename(path) == "pyTUPAmol.py"
@@ -59,5 +59,6 @@ def test_pymol_prints_plugin_path(tmp_path):
         capture_output=True, text=True, cwd=tmp_path).stdout.strip()
     assert os.path.dirname(path) == installed
     source = open(path, encoding="utf-8").read()
-    for command in ("efield_point", "efield_bond", "efield_traj", "draw_bond_axis", "help_tupa"):
+    for command in ("efield_point", "efield_bond", "efield_traj", "efield_grid",
+                    "draw_bond_axis", "help_tupa"):
         assert f'cmd.extend("{command}"' in source or f"cmd.extend('{command}'" in source

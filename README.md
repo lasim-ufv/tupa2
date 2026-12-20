@@ -224,6 +224,7 @@ Fields are computed in real space from all selected atoms; no cutoff or Ewald su
 | `efield_point` | Field vector at an atom (or the centre of several atoms) or at an `[X, Y, Z]` point |
 | `efield_bond` | Field vector at the midpoint of two atoms |
 | `efield_traj` | One field vector per frame, read from a TUPÃ2 field file, as states that follow the trajectory |
+| `efield_grid` | The time-averaged field at every point of a GRID-mode grid, coloured by its magnitude |
 | `draw_bond_axis` | Arrow along the axis between two atoms (from the first to the second) |
 
 ```
@@ -231,11 +232,14 @@ efield_point segid LIG and name O1, efield=[-117.9143, 150.3252, 86.5553], scale
 efield_bond resname LIG and name C1, resname LIG and name O1, efield=[-94.2675, -9.6722, 58.2067], scale=0.01, color=blue, name=efield_C1-O1
 draw_bond_axis resname LIG and name C1, resname LIG and name O1, color=gray60, name=axis_C1-O1
 efield_traj tupa_output/elecfield.dat, tupa_output/probe_info.dat, scale=0.01, step=10
+efield_grid tupa_output/grid_field_avg.dat, scale=0.01, stride=2, max_field=200
 ```
 
 All arrows share one style: the shaft radius is fixed (`radius`, in Å), the head radius is a multiple of it (`head_width`, default 2) and the head takes a fraction of the arrow length (`head_length`, default 0.3), so only the length changes with the field. `stdev_angle` adds a translucent cone (half-angle in degrees, e.g. the average angle in `spatial_deviation.dat`) to show how much the field direction fluctuates, and `gap` shortens both ends of the bond axis arrow (default 0.2 Å).
 
 `efield_traj` reads a field file (`elecfield.dat`, or `elecfield_proj_onto_bond.dat` for the field projected onto the bond) and the probe positions (`probe_info.dat`, given as `probe_file`; it is required), and loads one arrow per frame (or every `step`-th frame) as PyMOL states. Load the same trajectory that TUPÃ2 analysed (same frames, without fitting) and the arrows follow it when you play the movie; the command warns if the number of states differs from the loaded structures. Tested with PyMOL 3.2.
+
+`efield_grid` draws the field averaged over the trajectory at every grid point, from the `grid_field_avg.dat` written by `postprocess_grid.py` (run `python postprocess_grid.py` in the GRID output folder first). Each arrow points along the average field and is coloured with a PyMOL `spectrum` palette (`palette`, default `white_magenta`; e.g. `rainbow`, `blue_white_red`) from the weakest to the strongest field; the range is printed in PyMOL. `stride` draws every N-th point along each axis. Arrows stronger than `max_field` (MV/cm) are cut to that length, so that the fields next to charged atoms do not cross the whole scene, and arrows weaker than `min_field` are lengthened to it, so that they stay visible; both keep their direction, and the colours then run from `min_field` to `max_field`.
 
 ## Running the tests
 
